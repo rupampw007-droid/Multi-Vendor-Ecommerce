@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import {
   checkOtpRestrictions,
+  verifyResetToken,
   handleForgotPassword,
   sendOtp,
   trackOtpRequest,
@@ -20,7 +21,9 @@ import { setCookie } from '../utils/cookies/setCookie';
 import Stripe from 'stripe';
 import { sendLog } from '@repo/utils/logs/send-logs';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+const stripeKey = process.env.STRIPE_SECRET_KEY;
+if (!stripeKey) throw new Error('STRIPE_SECRET_KEY is required');
+const stripe = new Stripe(stripeKey, {
   apiVersion: '2026-08-26.dahlia',
 });
 
@@ -75,7 +78,7 @@ export const verifyUser = async (
       return next(new ValidationError('User already exists with this email'));
     }
 
-    await verifyOtp(normalizedEmail, otp);
+    await verifyOtp(normalizedEmail, otp, 'user-activation-mail');
     const hashedPassword = await bcrypt.hash(password, 10);
     await prisma.users.create({
       data: {
@@ -117,7 +120,7 @@ export const loginUser = async (
     }
     if (user.accountState) return next(new AuthError('Account unavailable'));
     //verify password
-    const isMatch = await bcrypt.compare(password, user.password!);
+    const isMatch = user.password && await bcrypt.compare(password, user.password);
     if (!isMatch) {
       throw new AuthError('Invalid Email or Password');
     }
@@ -203,11 +206,11 @@ export const getUser = async (
     if (!user) {
       throw new AuthError('User account not found');
     }
-    await sendLog({
+    void sendLog({
       type: "success",
-      message: `User data retrieved ${user?.email}`,
+      message: "User profile retrieved",
       source: "auth-service"
-    })
+    }).catch(() => console.warn("Profile log delivery failed"));
     return res.status(200).json({
       success: true,
       user,
@@ -343,7 +346,7 @@ export const logoutUser = async (
 };
 
 export const refreshToken = async (
-  req: any,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
@@ -418,7 +421,6 @@ export const refreshToken = async (
     } else {
       setCookie(res, 'seller-access-token', newAccessToken);
     }
-    req.role = decoded.role;
     return res.status(200).json({
       success: true,
     });
@@ -433,25 +435,27 @@ export const resetUserPassword = async (
   next: NextFunction,
 ) => {
   try {
-    const { email, newPassword } = req.body;
+    const { email, newPassword, resetToken } = req.body;
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    if (!normalizedEmail || !newPassword) {
-      throw new ValidationError('Email and New Password are required!');
+    if (!normalizedEmail || typeof newPassword !== 'string' || newPassword.length < 8) {
+      throw new ValidationError('Email and a password of at least 8 characters are required');
     }
+    const consumeResetToken = await verifyResetToken(normalizedEmail, resetToken);
     const user = await prisma.users.findUnique({
       where: { email: normalizedEmail },
     });
     if (!user) return next(new ValidationError('User not found!'));
 
     //Compare new password with the existing one
-    const isSamePassword = await bcrypt.compare(newPassword, user.password!);
+    const isSamePassword = user.password && await bcrypt.compare(newPassword, user.password);
     if (isSamePassword) {
       throw new ValidationError(
         'New password cannot be the same as old password',
       );
     }
 
+    await consumeResetToken();
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     await prisma.users.update({
       where: { email: user.email },
@@ -513,10 +517,11 @@ export const verifySeller = async (
       return next(new ValidationError('Seller already exists with this email'));
     }
 
-    await verifyOtp(email, otp);
+    await verifyOtp(email, otp, 'seller-activation');
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const seller = await prisma.sellers.create({
+      omit: { password: true },
       data: {
         name,
         email,
@@ -912,7 +917,7 @@ export const loginSeller = async (
 
 // Get logged in seller
 export const getSeller = async (
-  req: any,
+  req: AuthenticatedSellerRequest,
   res: Response,
   next: NextFunction,
 ) => {

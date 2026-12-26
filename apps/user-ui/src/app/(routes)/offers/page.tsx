@@ -1,6 +1,6 @@
 'use client'
 
-import ProductCard from '@/shared/components/cards/product-card'
+import ProductCard, { type CardProduct } from '@/shared/components/cards/product-card'
 import axiosInstance from '@/utils/axiosInstance'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -18,8 +18,7 @@ import Link from 'next/link'
 const EVENT_PAGE_SIZE = 12
 const PRODUCT_PAGE_SIZE = 100
 
-interface OfferProduct {
-  id: string
+interface OfferProduct extends CardProduct {
   sale_price: number
   regular_price: number
   starting_date?: string | null

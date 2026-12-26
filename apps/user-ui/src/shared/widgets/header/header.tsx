@@ -21,7 +21,7 @@ const Header = () => {
   return (
     <div className="w-full bg-white">
       {/* Top bar */}
-      <div className="w-[80%] py-5 m-auto flex items-center justify-between">
+      <div className="w-[92%] xl:w-[80%] py-4 m-auto flex flex-wrap gap-3 items-center justify-between">
         {/* Logo */}
         <div>
           <Link href={'/'}>
@@ -30,11 +30,11 @@ const Header = () => {
         </div>
 
         {/* Search bar */}
-        <form action="/products" role="search" className="w-[50%] relative">
+        <form action="/products" role="search" className="order-last lg:order-none w-full lg:flex-1 min-w-0 relative">
           <input
             type="text"
             name="q" aria-label="Search products" maxLength={100} placeholder="Search for products..."
-            className="w-full px-4 font-Poppins font-medium border-[2.5px] border-[#3489ff] outline-none h-[55px]"
+            className="w-full pl-4 pr-16 font-Poppins font-medium border-[2.5px] border-[#3489ff] outline-none h-[55px]"
           />
           <button type="submit" aria-label="Search" className="w-[60px] cursor-pointer flex items-center justify-center h-[55px] bg-[#3489ff] absolute top-0 right-0">
             <Search color="white" />
@@ -42,7 +42,7 @@ const Header = () => {
         </form>
 
         {/* Profile + actions */}
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
           {!isLoading && user ? (
             <>
               <Link href={'/profile'} className="flex items-center gap-2">
@@ -51,7 +51,7 @@ const Header = () => {
                 </div>
                 <div> 
                   <span className="block font-medium text-sm">Hello,</span>
-                  <span className="block font-semibold text-sm">
+                  <span className="block max-w-24 truncate font-semibold text-sm">
                     {user?.name?.split(" ")[0]}
                   </span>
                 </div>
@@ -64,7 +64,7 @@ const Header = () => {
               </div>
               <div>
                 <span className="block font-medium text-sm">Hello,</span>
-                <span className="block font-semibold text-sm">Sign In</span>
+                <span className="block max-w-24 truncate font-semibold text-sm">Sign In</span>
               </div>
             </Link>
           )}

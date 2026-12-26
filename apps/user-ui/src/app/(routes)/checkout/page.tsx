@@ -9,7 +9,8 @@ import { ArrowLeft, LockKeyhole, ShoppingBag } from 'lucide-react'
 import axiosInstance from '@/utils/axiosInstance'
 import CheckoutForm from '@/shared/components/checkout/checkoutForm'
 
-const stripePublicKey = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY
+const stripePublicKey =
+  process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY || process.env.NEXT_PUBLIC_STRIPE_KEY
 const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null
 
 type PaymentSetup = {

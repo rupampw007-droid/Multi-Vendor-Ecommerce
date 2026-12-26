@@ -18,27 +18,27 @@ type Store = {
   wishlist: Product[];
   addToCart: (
     product: Product,
-    user: any,
-    location: any,
-    deviceInfo: any,
+    user: { id?: string } | null | undefined,
+    location: { country?: string; city?: string } | null | undefined,
+    deviceInfo: string | undefined,
   ) => void;
   removeFromCart: (
     id: string,
-    user: any,
-    location: any,
-    deviceInfo: any,
+    user: { id?: string } | null | undefined,
+    location: { country?: string; city?: string } | null | undefined,
+    deviceInfo: string | undefined,
   ) => void;
   addToWishlist: (
     product: Product,
-    user: any,
-    location: any,
-    deviceInfo: any,
+    user: { id?: string } | null | undefined,
+    location: { country?: string; city?: string } | null | undefined,
+    deviceInfo: string | undefined,
   ) => void;
   removeFromWishlist: (
     id: string,
-    user: any,
-    location: any,
-    deviceInfo: any,
+    user: { id?: string } | null | undefined,
+    location: { country?: string; city?: string } | null | undefined,
+    deviceInfo: string | undefined,
   ) => void;
   updateWishlistQuantity: (id: string, quantity: number) => void;
   updateCartQuantity: (id: string, quantity: number) => void;
@@ -104,9 +104,8 @@ export const useStore = create<Store>()(
       },
 
       addToWishlist: (product, user, location, deviceInfo) => {
+        if (get().wishlist.some(item => item.id === product.id)) return;
         set((state) => {
-          if (state.wishlist.find((item) => item.id === product.id))
-            return state;
           return {
             wishlist: [
               ...state.wishlist,
@@ -130,6 +129,7 @@ export const useStore = create<Store>()(
 
       removeFromWishlist: (id, user, location, deviceInfo) => {
         const removeProduct = get().wishlist.find((item) => item.id === id);
+        if (!removeProduct) return;
 
         set((state) => ({
           wishlist: state.wishlist.filter((item) => item.id !== id),

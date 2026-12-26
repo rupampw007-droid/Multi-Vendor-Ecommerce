@@ -9,6 +9,7 @@ import ColorSelector from '@repo/components/color-selector';
 import CustomSpecifications from '@repo/components/custom-specifications';
 import CustomProperties from '@repo/components/custom-properties';
 import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import axiosInstance from '@/utils/axiosInstance';
 import RichTextEditor from '@repo/components/rich-text-editor';
 import SizeSelector from '@repo/components/size-selector';
@@ -79,7 +80,7 @@ const Page = () => {
   const subCategoriesData = data?.subCategories || {};
 
   const selectedCategory = watch('category');
-  const regularPrice = watch('regular_price' as any) as number | undefined;
+  const regularPrice = watch('regular_price') as number | undefined;
   const detailedDescription = watch('detailed_description') || '';
 
   const subcategories = useMemo(() => {
@@ -87,7 +88,7 @@ const Page = () => {
   }, [selectedCategory, subCategoriesData]);
 
   const buildProductPayload = (
-    values: Record<string, any>,
+    values: Record<string, unknown>,
     productStatus: 'published' | 'draft'
   ) => {
     const {
@@ -109,7 +110,7 @@ const Page = () => {
   };
 
   const submitProduct = async (
-    values: Record<string, any>,
+    values: Record<string, unknown>,
     productStatus: 'published' | 'draft'
   ) => {
     setSubmitting(productStatus === 'draft' ? 'draft' : 'create');
@@ -130,11 +131,11 @@ const Page = () => {
         setImages([null]);
         setDraftId(null);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       setStatus({
         type: 'error',
         text:
-          error?.response?.data?.message ||
+          (isAxiosError<{message?: string}>(error) && error.response?.data?.message) ||
           'Something went wrong. Please try again.',
       });
     } finally {
@@ -143,7 +144,7 @@ const Page = () => {
   };
 
   // Create: runs full validation first (handleSubmit)
-  const onSubmit = (data: any) => {
+  const onSubmit = (data: Record<string, unknown>) => {
     if (!images[0]) {
       setStatus({ type: 'error', text: 'Please add the main product image' });
       return;
@@ -153,7 +154,7 @@ const Page = () => {
 
   // Save Draft: skips validation except the title
   const onSaveDraft = async () => {
-    const hasTitle = await trigger('title' as any);
+    const hasTitle = await trigger('title');
     if (!hasTitle) return;
     submitProduct(getValues(), 'draft');
   };
@@ -355,7 +356,7 @@ const Page = () => {
               <Input
                 label="Product Title *"
                 placeholder="Enter product title"
-                {...register('title' as any, {
+                {...register('title', {
                   required: 'Title is required',
                   validate: (value: string) =>
                     Boolean(value.trim()) || 'Title is required',
@@ -376,7 +377,7 @@ const Page = () => {
                 cols={10}
                 label="Short Description * (Max 150 words)"
                 placeholder="Enter product description for quick view"
-                {...register('short_description' as any, {
+                {...register('short_description', {
                   required: 'Description is required',
                   validate: (value: string) => {
                     const wordCount = value.trim().split(/\s+/).length;
@@ -399,7 +400,7 @@ const Page = () => {
               <Input
                 label="Tags *"
                 placeholder="apple, flagship"
-                {...register('tags' as any, {
+                {...register('tags', {
                   required: 'Separate related product tags with a comma,',
                 })}
               />
@@ -415,7 +416,7 @@ const Page = () => {
               <Input
                 label="Warranty *"
                 placeholder="1 Year / No Warranty"
-                {...register('warranty' as any, {
+                {...register('warranty', {
                   required: 'Warranty is required',
                 })}
               />
@@ -431,7 +432,7 @@ const Page = () => {
               <Input
                 label="Slug *"
                 placeholder="apple-iphone-15-pro"
-                {...register('slug' as any, {
+                {...register('slug', {
                   required: 'Slug is required',
                   minLength: {
                     value: 3,
@@ -460,7 +461,7 @@ const Page = () => {
               <Input
                 label="Brand"
                 placeholder="Apple, Samsung, Nike"
-                {...register('brand' as any, {
+                {...register('brand', {
                   maxLength: {
                     value: 50,
                     message: 'Brand name cannot exceed 50 characters',
@@ -494,7 +495,7 @@ const Page = () => {
             <div className="w-full">
               <CustomSpecifications
                 control={control}
-                register={register as any}
+                register={register}
               />
             </div>
 
@@ -659,7 +660,7 @@ const Page = () => {
                   label="Regular Price *"
                   type="number"
                   placeholder="1000"
-                  {...register('regular_price' as any, {
+                  {...register('regular_price', {
                     required: 'Regular price is required',
                     valueAsNumber: true,
                     min: { value: 1, message: 'Price must be at least 1' },
@@ -679,7 +680,7 @@ const Page = () => {
                   label="Sale Price *"
                   type="number"
                   placeholder="800"
-                  {...register('sale_price' as any, {
+                  {...register('sale_price', {
                     required: 'Sale price is required',
                     valueAsNumber: true,
                     min: { value: 1, message: 'Sale price must be at least 1' },
@@ -702,7 +703,7 @@ const Page = () => {
                   label="Stock *"
                   type="number"
                   placeholder="100"
-                  {...register('stock' as any, {
+                  {...register('stock', {
                     required: 'Stock is required',
                     valueAsNumber: true,
                     min: { value: 1, message: 'Stock must be at least 1' },

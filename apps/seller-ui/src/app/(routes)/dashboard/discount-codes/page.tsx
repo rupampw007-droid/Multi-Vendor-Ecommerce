@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import Input from '@repo/components/input';
+import { isAxiosError } from 'axios';
 import axiosInstance from '@/utils/axiosInstance';
 
 type DiscountType = 'percentage' | 'flat';
@@ -108,9 +109,9 @@ const CreateDiscountModal = ({ onClose }: { onClose: () => void }) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       onClose();
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
       setServerError(
-        error?.response?.data?.message ||
+        (isAxiosError<{message?: string}>(error) && error.response?.data?.message) ||
           'Could not create the discount code. Please try again.'
       );
     },
@@ -262,9 +263,9 @@ const DeleteDiscountDialog = ({
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       onClose();
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
       setServerError(
-        error?.response?.data?.message ||
+        (isAxiosError<{message?: string}>(error) && error.response?.data?.message) ||
           'Could not delete the discount code. Please try again.'
       );
     },

@@ -194,6 +194,18 @@ export const verifyingPaymentSession = async (
   }
 };
 
+// Preview and checkout must agree. Only checkout uses database prices for the charge.
+const checkoutDiscount = (coupon: unknown, subtotal: number) => {
+  if (coupon == null || coupon === '') return 0;
+  if (typeof coupon === 'string') {
+    switch (coupon.trim().toUpperCase()) {
+      case 'SAVE10': return Math.min(Math.round(subtotal * 0.1), subtotal);
+      case 'FLAT100': return Math.min(100, subtotal);
+    }
+  }
+  throw new ValidationError('Coupon code is invalid');
+};
+
 export const createPaymentSession = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -331,16 +343,7 @@ export const createPaymentSession = async (
     if (!Number.isFinite(subtotalAmount) || subtotalAmount <= 0) {
       throw new ValidationError('Order total is not a valid payment amount');
     }
-    const normalizedCoupon = coupon?.trim().toUpperCase();
-    if (normalizedCoupon && !['SAVE10', 'FLAT100'].includes(normalizedCoupon)) {
-      throw new ValidationError('Coupon code is invalid');
-    }
-    const discountAmount =
-      normalizedCoupon === 'SAVE10'
-        ? Math.min(Math.round(subtotalAmount * 0.1), subtotalAmount)
-        : normalizedCoupon === 'FLAT100'
-          ? Math.min(100, subtotalAmount)
-          : 0;
+    const discountAmount = checkoutDiscount(coupon, subtotalAmount);
     const subtotalInMinorUnits = Math.round(subtotalAmount * 100);
     const totalInMinorUnits =
       subtotalInMinorUnits - Math.round(discountAmount * 100);
@@ -1042,14 +1045,25 @@ export const getOrderDetails = async (
 
 // verify coupon code
 export const verifyCouponCode = async (
-  req: any,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const { couponCode, cart } = req.body;
+    const { coupon, subtotal, couponCode, cart } = req.body ?? {};
+    if (coupon !== undefined) {
+      if (typeof coupon !== 'string' || !coupon.trim() ||
+          !Number.isFinite(subtotal) || subtotal <= 0) {
+        throw new ValidationError('A coupon and positive subtotal are required');
+      }
+      const code = coupon.trim().toUpperCase();
+      return res.json({
+        valid: true,
+        coupon: { code, discountAmount: checkoutDiscount(code, subtotal) },
+      });
+    }
 
-    if (!couponCode || !cart || cart.length === 0) {
+    if (!couponCode || !Array.isArray(cart) || cart.length === 0) {
       return next(new ValidationError('Coupon code and cart are required!'));
     }
 
@@ -1062,8 +1076,8 @@ export const verifyCouponCode = async (
       return next(new ValidationError("Coupon code isn't valid!"));
     }
     // Find matching product that inclides this discount code
-    const matchingProduct = cart.find((item: any) =>
-      item.discount_codes?.some((d: any) => d === discount.id),
+    const matchingProduct = cart.find((item) =>
+      Array.isArray(item?.discount_codes) && item.discount_codes.includes(discount.id),
     );
 
     if (!matchingProduct) {
@@ -1102,11 +1116,12 @@ export const verifyCouponCode = async (
 
 // get user orders
 export const getUserOrders = async (
-  req: any,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ) => {
   try {
+    if (!req.user?.id) throw new ValidationError('User authentication is required');
     const orders = await prisma.orders.findMany({
       where: {
         userId: req.user.id,
@@ -1123,7 +1138,7 @@ export const getUserOrders = async (
       },
     });
 
-    res.status(201).json({
+    res.status(200).json({
       success: true,
       orders,
     });
@@ -1133,7 +1148,7 @@ export const getUserOrders = async (
 };
 
 // get admin orders
-export const getAdminOrders = async(req: any, res: Response, next: NextFunction) => {
+export const getAdminOrders = async(req: Request, res: Response, next: NextFunction) => {
   try {
     const parsedPage = Number.parseInt(String(req.query.page ?? '1'), 10);
     const parsedPageSize = Number.parseInt(

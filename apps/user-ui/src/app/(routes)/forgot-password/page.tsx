@@ -16,6 +16,7 @@ type FormData = {
 const ForgotPassword = () => {
   const [step, setStep] = useState<'email' | 'otp' | 'reset'>('email');
   const [otp, setOtp] = useState(['', '', '', '']);
+  const resetToken = useRef('');
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [canResend, setCanResend] = useState(true);
   const [timer, setTimer] = useState(60);
@@ -82,7 +83,8 @@ const ForgotPassword = () => {
       );
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (data: { resetToken: string }) => {
+      resetToken.current = data.resetToken;
       setStep('reset');
       setServerError(null);
     },
@@ -101,11 +103,12 @@ const ForgotPassword = () => {
       }
       const response = await axios.post(
         `${process.env.NEXT_PUBLIC_SERVER_URI}/api/reset-password-user`,
-        { email: userEmail, newPassword: password },
+        { email: userEmail, newPassword: password, resetToken: resetToken.current },
       );
       return response.data;
     },
     onSuccess: () => {
+      resetToken.current = '';
       setStep('email');
       toast.success(
         'Password reset successfully! Please login with your new password',

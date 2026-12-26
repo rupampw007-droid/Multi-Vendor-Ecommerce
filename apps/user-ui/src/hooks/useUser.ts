@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {useQuery} from '@tanstack/react-query'
 import axiosInstance from '../utils/axiosInstance'
 import { useAuthStore } from '@/store/authStore'
@@ -22,15 +23,12 @@ const useUser = () => {
         queryFn: () => fetchUser(isLoggedIn),
         staleTime: 1000 * 60 * 5,
         retry: false,
-        // @ts-expect-error type error 
-        onSuccess: () => {
-            setLoggedIn(true)
-        },
-        onError: () => {
-            setLoggedIn(false)
-        }
     })
-    return {user: user as any, isLoading: isPending, isError, refetch}
+    useEffect(() => {
+        if (user) setLoggedIn(true)
+        else if (isError) setLoggedIn(false)
+    }, [user, isError, setLoggedIn])
+    return {user, isLoading: isPending, isError, refetch}
 }
 
 export default useUser

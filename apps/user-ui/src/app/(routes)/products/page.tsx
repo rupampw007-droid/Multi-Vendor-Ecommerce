@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import ProductCard from '@/shared/components/cards/product-card'
+import ProductCard, { type CardProduct } from '@/shared/components/cards/product-card'
 import axiosInstance from '@/utils/axiosInstance'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react'
@@ -10,8 +10,7 @@ import React, { FormEvent, useState } from 'react'
 const PAGE_SIZE = 12
 const DEFAULT_PRICE_RANGE: [number, number] = [0, 10000]
 
-interface Product {
-  id: string
+interface Product extends CardProduct {
   [key: string]: unknown
 }
 

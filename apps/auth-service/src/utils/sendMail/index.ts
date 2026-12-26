@@ -16,18 +16,8 @@ const transporter = nodemailer.createTransport({
     },
   });
 
-const verifyTransporter = async () => {
-  try {
-    await transporter.verify();
-    console.log("Server is ready to take our messages");
-  } catch (err) {
-    console.error("Verification failed:", err);
-  }
-};
-
-
 //Render EJS email template 
-const renderEmailTemplate = async (templateName: string, data: Record<string, any>): Promise<string> => {
+const renderEmailTemplate = async (templateName: string, data: Record<string, unknown>): Promise<string> => {
   const templatePath = path.join(
     process.cwd(),
     "apps",
@@ -46,10 +36,8 @@ export const sendEmail = async (
   to: string,
   subject: string,
   templateName: string,
-  data: Record<string, any>
+  data: Record<string, unknown>
 ): Promise<boolean> => {
-  console.log(to)
-  await verifyTransporter();
   try {
     if (!to?.trim()) {
       throw new Error("Recipient email is required");
@@ -64,8 +52,7 @@ export const sendEmail = async (
       html,
     })
     return true
-  } catch(e) {
-    console.log("Error sending email", e)
+  } catch {
     return false
   }
 }

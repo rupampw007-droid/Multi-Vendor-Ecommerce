@@ -34,6 +34,6 @@ const server = app.listen(port, () => {
   console.log(`Product service is running on http://localhost:${port}/api`);
 });
 
-server.on("error" , (err : any) => {
+server.on("error" , (err: Error) => {
   console.log("Server error: " , err)
 })

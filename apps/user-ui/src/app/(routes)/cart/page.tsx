@@ -79,8 +79,9 @@ const CartPage = () => {
   useEffect(() => setMounted(true), [])
 
   const [couponInput, setCouponInput] = useState('')
-  const [appliedCoupon, setAppliedCoupon] = useState<{
+  const [couponPreview, setAppliedCoupon] = useState<{
     code: string
+    subtotal: number
     discountAmount: number
   } | null>(null)
   const [couponError, setCouponError] = useState('')
@@ -124,6 +125,7 @@ const CartPage = () => {
     [cart]
   )
 
+  const appliedCoupon = couponPreview?.subtotal === subtotal ? couponPreview : null
   const discount = useMemo(
     () => (appliedCoupon ? appliedCoupon.discountAmount : 0),
     [appliedCoupon]
@@ -160,6 +162,7 @@ const CartPage = () => {
       }
 
       setAppliedCoupon({
+        subtotal,
         code: response.data.coupon.code,
         discountAmount: response.data.coupon.discountAmount,
       })

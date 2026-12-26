@@ -1,6 +1,6 @@
 'use client'
 
-import ProductCard from '@/shared/components/cards/product-card'
+import ProductCard, { type CardProduct } from '@/shared/components/cards/product-card'
 import useDeviceTracking from '@/hooks/useDeviceTracking'
 import useLocationTracking from '@/hooks/useLocationTracking'
 import useUser from '@/hooks/useUser'
@@ -35,8 +35,7 @@ interface ShopReview {
   }
 }
 
-interface ShopProduct {
-  id: string
+interface ShopProduct extends CardProduct {
   title: string
   slug: string
   sale_price: number

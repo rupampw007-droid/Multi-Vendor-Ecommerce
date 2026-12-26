@@ -19,6 +19,7 @@ const authenticatedPaths = [
   '/api/logout-user',
   '/order/api/get-user-orders',
   '/order/api/get-order-details/',
+  '/order/api/verify-coupon',
   '/order/api/create-payment-session',
   '/order/api/create-payment-intent',
   '/order/api/verify-payment-session',

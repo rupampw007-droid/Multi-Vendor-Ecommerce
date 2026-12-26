@@ -1,6 +1,16 @@
 import prisma from '@repo/lib/prisma/prisma';
 
-interface ShopVisitEvent {
+export type ProductEvent = {
+  userId: string;
+  productId: string;
+  action: 'product_view' | 'add_to_cart' | 'remove_from_cart' | 'add_to_wishlist' | 'remove_from_wishlist' | 'purchase';
+  shopId?: string;
+  country?: string;
+  city?: string;
+  device?: string;
+};
+
+export interface ShopVisitEvent {
   userId?: string;
   shopId?: string;
   action: 'shop_visit';
@@ -26,7 +36,7 @@ export const updateShopAnalytics = async (event: ShopVisitEvent) => {
   });
 };
 
-export const updateUserAnalytics = async (event: any) => {
+export const updateUserAnalytics = async (event: ProductEvent) => {
   try {
     const existingData = await prisma.userAnalytics.findUnique({
       where: {
@@ -37,10 +47,14 @@ export const updateUserAnalytics = async (event: any) => {
       }
     });
 
-    let updatedActions: any = existingData?.actions || [];
+    let updatedActions = (existingData?.actions ?? []).filter(
+      (entry): entry is Record<string, string> =>
+        !!entry && typeof entry === 'object' && !Array.isArray(entry) &&
+        typeof entry.productId === 'string' && typeof entry.action === 'string',
+    );
 
     const actionExists = updatedActions.some(
-      (entry: any) =>
+      (entry) =>
         entry.productId === event.productId && entry.action === event.action,
     );
 
@@ -48,9 +62,9 @@ export const updateUserAnalytics = async (event: any) => {
     if (event.action === 'product_view') {
       updatedActions.push({
         productId: event?.productId,
-        shopId: event.shopId,
+        ...(event.shopId ? { shopId: event.shopId } : {}),
         action: 'product_view',
-        timestamp: new Date(),
+        timestamp: new Date().toISOString(),
       });
     } else if (
       ['add_to_cart', 'add_to_wishlist'].includes(event.action) &&
@@ -58,13 +72,13 @@ export const updateUserAnalytics = async (event: any) => {
     ) {
       updatedActions.push({
         productId: event?.productId,
-        shopId: event.shopId,
+        ...(event.shopId ? { shopId: event.shopId } : {}),
         action: event?.action,
-        timestamp: new Date(),
+        timestamp: new Date().toISOString(),
       });
     } else if (event.action === 'remove_from_cart') {
       updatedActions = updatedActions.filter(
-        (entry: any) =>
+        (entry) =>
           !(
             entry.productId === event.productId &&
             entry.action === 'add_to_cart'
@@ -72,7 +86,7 @@ export const updateUserAnalytics = async (event: any) => {
       );
     } else if (event.action === 'remove_from_wishlist') {
       updatedActions = updatedActions.filter(
-        (entry: any) =>
+        (entry) =>
           !(
             entry.productId === event.productId &&
             entry.action === 'add_to_wishlist'
@@ -85,7 +99,7 @@ export const updateUserAnalytics = async (event: any) => {
       updatedActions.shift();
     }
 
-    const extraFields: Record<string, any> = {};
+    const extraFields: Record<string, string> = {};
 
     if (event.country) {
       extraFields.country = event.country;
@@ -120,12 +134,12 @@ export const updateUserAnalytics = async (event: any) => {
   }
 };
 
-export const updateProductAnalytics = async (event: any) => {
+export const updateProductAnalytics = async (event: ProductEvent) => {
   try {
     if (!event.productId) return;
 
     // Defince update fields dynamically
-    const updateFields: any = {};
+    const updateFields: Record<string, { increment: number } | { decrement: number }> = {};
 
     if (event.action === 'product_view') updateFields.views = { increment: 1 };
     if (event.action === 'add_to_cart')

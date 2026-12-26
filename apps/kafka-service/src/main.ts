@@ -1,5 +1,7 @@
 import { kafka } from '@repo/utils/kafka';
 import {
+  type ProductEvent,
+  type ShopVisitEvent,
   updateShopAnalytics,
   updateUserAnalytics,
 } from './services/analytics.service';
@@ -8,7 +10,7 @@ const consumer = kafka.consumer({
   groupId: 'user-events-group'
 })
 
-const eventQueue: any[] = [];
+const eventQueue: (ProductEvent | ShopVisitEvent)[] = [];
 
 const processQueue = async() => {
   if(eventQueue.length === 0) return;
@@ -34,7 +36,7 @@ const processQueue = async() => {
       'remove_from_cart'
     ]
 
-    if(!event.action || !validActions.includes(event.action)) {
+    if(!('productId' in event) || !event.action || !validActions.includes(event.action)) {
       continue;
     }
     try {
@@ -58,8 +60,17 @@ export const consumeKafkaMessages = async () => {
   await consumer.run({
     eachMessage: async({message}) => {
       if(!message.value) return;
-      const event = JSON.parse(message.value.toString())
-      eventQueue.push(event)
+      try {
+        const event = JSON.parse(message.value.toString());
+        if (!event || typeof event !== 'object') return;
+        if (event.action === 'shop_visit') {
+          if (typeof event.shopId === 'string') eventQueue.push(event);
+        } else if (typeof event.userId === 'string' && typeof event.productId === 'string') {
+          eventQueue.push(event);
+        }
+      } catch {
+        console.warn('Skipping malformed analytics event');
+      }
     }
   })
 }

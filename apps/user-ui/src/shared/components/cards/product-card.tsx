@@ -17,7 +17,7 @@ const formatINR = (value?: number) =>
       }).format(value)
     : ''
 
-const getTimeLeft = (endDate?: string | Date) => {
+const getTimeLeft = (endDate?: string | Date | null) => {
   if (!endDate) return null
   const diff = new Date(endDate).getTime() - Date.now()
   if (diff <= 0) return 'Ended'
@@ -27,11 +27,27 @@ const getTimeLeft = (endDate?: string | Date) => {
   return d > 0 ? `${d}d ${h}h left` : `${h}h ${m}m left`
 }
 
+export interface CardProduct {
+  id: string
+  title: string
+  slug: string
+  category?: string
+  subCategory?: string
+  stock?: number
+  sale_price?: number
+  regular_price?: number
+  ratings?: number
+  ending_date?: string | Date | null
+  images?: { url: string }[]
+  shopId?: string
+  Shop?: { id: string; name?: string } | null
+}
+
 const ProductCard = ({
   product,
   isEvent,
 }: {
-  product: any
+  product: CardProduct
   isEvent?: boolean
 }) => {
   const [timeLeft, setTimeLeft] = useState<string | null>(null)

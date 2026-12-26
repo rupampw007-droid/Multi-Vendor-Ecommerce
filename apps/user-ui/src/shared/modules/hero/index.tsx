@@ -84,7 +84,6 @@ const Tile = ({
     {/* Image area */}
     <div className="relative flex-1 min-h-[120px] flex items-center justify-center">
       {tile.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={tile.imageUrl}
           alt={tile.product}

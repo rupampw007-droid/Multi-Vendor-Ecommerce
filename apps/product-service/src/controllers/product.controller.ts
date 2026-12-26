@@ -128,11 +128,12 @@ export const getCategories = async (
 
 // Create discount Codes
 export const createDiscountCodes = async (
-  req: any,
+  req: Request & { seller?: { id: string } },
   res: Response,
   next: NextFunction,
 ) => {
   try {
+    if (!req.seller?.id) throw new AuthError('Seller authentication required');
     const { public_name, discountType, discountValue, discountCode } = req.body;
 
     const isDiscountCodeExist = await prisma.discount_codes.findUnique({
@@ -169,11 +170,12 @@ export const createDiscountCodes = async (
 
 // Get discount codes
 export const getDiscountCodes = async (
-  req: any,
+  req: Request & { seller?: { id: string } },
   res: Response,
   next: NextFunction,
 ) => {
   try {
+    if (!req.seller?.id) throw new AuthError('Seller authentication required');
     const discount_code = await prisma.discount_codes.findMany({
       where: {
         sellerId: req.seller.id,
@@ -191,7 +193,7 @@ export const getDiscountCodes = async (
 
 // Delete discount code
 export const deleteDiscountCode = async (
-  req: any,
+  req: Request & { seller?: { id: string } },
   res: Response,
   next: NextFunction,
 ) => {
@@ -345,19 +347,19 @@ export const createProduct = async (
     const normalizedDiscountCodes = Array.isArray(discountCodes)
       ? discountCodes
       : parseJsonValue<string[]>(submittedDiscountCodes, []);
-    const normalizedImages = Array.isArray(images)
+    const normalizedImages: { fileId?: string; file_id?: string }[] = Array.isArray(images)
       ? images
-      : parseJsonValue<any[]>(images, []);
+      : parseJsonValue<{ fileId?: string; file_id?: string }[]>(images, []);
     const normalizedTags = Array.isArray(tags)
       ? tags
       : typeof tags === 'string'
         ? tags.split(',').map((tag) => tag.trim()).filter(Boolean)
         : [];
-    const normalizedCustomSpecifications = parseJsonValue<any>(
+    const normalizedCustomSpecifications = parseJsonValue<Prisma.InputJsonValue>(
       custom_specifications,
       {},
     );
-    const normalizedCustomProperties = parseJsonValue<any>(
+    const normalizedCustomProperties = parseJsonValue<Prisma.InputJsonValue>(
       customProperties,
       {},
     );
@@ -443,7 +445,7 @@ export const createProduct = async (
     // Reuse server-recorded URLs. Legacy images may stay on their original draft.
     const shopId = req.seller.shop.id;
     const validImageIds = await Promise.all(
-      normalizedImages.map(async (image: any) => {
+      normalizedImages.map(async (image) => {
         const fileId = image?.fileId || image?.file_id;
         if (typeof fileId !== 'string' || !fileId) throw new ValidationError('Invalid image');
         const owned = await prisma.images.findFirst({

@@ -5,12 +5,11 @@ import ProfileIcon from '@/assets/svgs/profie-icon';
 import { navItems } from '@/configs/constants';
 import useUser from '@/hooks/useUser';
 import { useStore } from '@/store';
-import { AlignLeft, ChevronDownIcon, HeartIcon } from 'lucide-react';
+import { AlignLeft, HeartIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 const HeaderBottom = () => {
-  const [show, setShow] = useState(false);
   const [isSticky, setIsSticky] = useState(false);
   const {user, isLoading} = useUser()
   const wishListCount = useStore((state) => state.wishlist?.length ?? 0)
@@ -31,39 +30,23 @@ const HeaderBottom = () => {
       }`}
     >
       <div
-        className={`w-[80%] m-auto flex items-center ${isSticky ? 'py-3' : 'py-0'}`}
+        className={`w-[92%] xl:w-[80%] m-auto flex flex-wrap lg:flex-nowrap items-center ${isSticky ? 'py-3' : 'py-0'}`}
       >
-        {/* All Departments dropdown trigger */}
-        <div
-          className={`w-[260px] ${isSticky && 'mb-2'} cursor-pointer flex items-center justify-between px-5 h-[50px] bg-[#3489ff]`}
-          onClick={() => setShow(!show)}
-        >
-          <div className="flex items-center gap-2">
-            <AlignLeft color="white" />
-            <span className="text-white font-medium">All Departments</span>
-          </div>
-          <ChevronDownIcon color="white" />
-        </div>
-
-        {/* Dropdown menu */}
-        {show && (
-          <div
-            className={`absolute left-[10%] ${
-              isSticky ? 'top-[70px]' : 'top-[50px]'
-            } w-[260px] h-[400px] bg-[#f5f5f5] shadow-md z-50`}
-          />
-        )}
+        <Link href="/products" className="flex w-full shrink-0 items-center justify-center gap-2 bg-[#3489ff] px-4 py-3 font-medium text-white lg:w-auto">
+          <AlignLeft aria-hidden="true" />
+          All Departments
+        </Link>
 
         {/* Navigation Links */}
-        <div className="flex items-center">
+        <div className="flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap py-3">
           {navItems.map((i: NavItemsTypes, index: number) => (
-            <Link className="px-5 font-medium text-lg" href={i.href} key={index}>
+            <Link className="px-3 xl:px-5 font-medium text-base xl:text-lg" href={i.href} key={index}>
               {i.title}
             </Link>
           ))}
         </div>
 
-        <div>
+        <div className="hidden xl:block">
           {isSticky && (
                     <div className="flex items-center gap-5">
           {!isLoading && user ? (

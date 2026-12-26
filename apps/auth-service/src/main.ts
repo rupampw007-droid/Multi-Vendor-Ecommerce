@@ -35,6 +35,6 @@ const server = app.listen(port, () => {
 
 });
 
-server.on("error" , (err : any) => {
+server.on("error" , (err: Error) => {
   console.log("Server error: " , err)
 })

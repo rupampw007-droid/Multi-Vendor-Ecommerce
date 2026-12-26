@@ -3,7 +3,7 @@
 import { useStore } from '@/store'
 import useBranding from '@/hooks/useBranding'
 import Hero from '@/shared/modules/hero'
-import ProductCard from '@/shared/components/cards/product-card'
+import ProductCard, { type CardProduct } from '@/shared/components/cards/product-card'
 import ShopCard, {
   type ShopCardData,
 } from '@/shared/components/cards/shop-card'
@@ -23,8 +23,7 @@ const PRICE_FILTERS = [
 
 type PriceFilter = (typeof PRICE_FILTERS)[number]['value']
 
-interface Product {
-  id: string
+interface Product extends CardProduct {
   category: string
   sale_price: number
   [key: string]: unknown

@@ -7,6 +7,9 @@ import Link from 'next/link';
 import React, { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+type SellerRegistration = { name: string; email: string; password: string; phone_number: string };
+
+
 
 
 const STEPS = [
@@ -23,7 +26,7 @@ const Signup = () => {
   const [timer, setTimer] = useState(60);
   const [showOtp, setShowOtp] = useState(false);
   const [otp, setOtp] = useState<string[]>(['', '', '', '']);
-  const [sellerData, setSellerData] = useState<any | null>(null);
+  const [sellerData, setSellerData] = useState<SellerRegistration | null>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [sellerId, setSellerId] = useState("")
 
@@ -31,7 +34,7 @@ const Signup = () => {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm();
+  } = useForm<SellerRegistration>();
 
   const startResendTimer = () => {
     const interval = setInterval(() => {
@@ -72,7 +75,7 @@ const Signup = () => {
   });
 
   const signupMutation = useMutation({
-    mutationFn: async (data: FormData) => {
+    mutationFn: async (data: SellerRegistration) => {
       const response = await axios.post(
         `${process.env.NEXT_PUBLIC_SERVER_URI}/api/seller-registration`,
         data,
@@ -101,7 +104,7 @@ const Signup = () => {
 }
   });
 
-  const onSubmit = (data: any) => {
+  const onSubmit = (data: SellerRegistration) => {
     setServerError(null);
     signupMutation.mutate(data);
   };

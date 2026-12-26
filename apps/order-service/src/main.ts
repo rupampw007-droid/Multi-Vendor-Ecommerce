@@ -14,10 +14,6 @@ app.use(cors({
 app.post(
   '/api/create-order',
   express.raw({ type: 'application/json' }),
-  (req, res, next) => {
-    (req as any).rawBody = req.body;
-    next();
-  },
   createOrder,
 );
 

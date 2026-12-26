@@ -48,7 +48,7 @@ const Login = () => {
     try {
       // your auth logic here
       loginMutation.mutate(data)
-    } catch (err) {
+    } catch {
       setServerError('Invalid email or password. Please try again.');
     } 
   };
@@ -62,7 +62,7 @@ const Login = () => {
         Home . Login
       </p>
       <div className="w-full flex justify-center">
-        <div className="md:w-[480px] p-8 bg-white shadow rounded-lg">
+        <div className="w-full max-w-[480px] p-4 sm:p-8 bg-white shadow rounded-lg">
           <p className="text-center text-gray-500 mb-4">
             Don't have an account?{' '}
             <Link href={'/signup'} className="text-blue-500">

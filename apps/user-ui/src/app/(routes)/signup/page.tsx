@@ -83,7 +83,7 @@ const Signup = () => {
         onError: () => setServerError('Something went wrong')
       })
       console.log({ ...data });
-    } catch (err) {
+    } catch {
       setServerError('Invalid email or password. Please try again.');
     } finally {
       setIsLoading(false);
