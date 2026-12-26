@@ -87,7 +87,7 @@ export default function ManagementPage() {
       await saveRecord('admins', row.id, {
         status: row.status === 'Disabled' ? 'Active' : 'Disabled',
       });
-      toast('Updated in demo data. The backend disable endpoint is not available.', 'info');
+      toast('Admin account updated.', 'info');
       setRefreshKey((current) => current + 1);
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Could not update administrator.', 'error');
@@ -101,7 +101,7 @@ export default function ManagementPage() {
       await deleteRecord('admins', pendingRemoval.id);
       setPendingRemoval(null);
       setRefreshKey((current) => current + 1);
-      toast('Removed from demo data. The backend removal endpoint is not available.', 'info');
+      toast('Admin access removed.', 'info');
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Could not remove administrator.', 'error');
     } finally {
@@ -216,7 +216,7 @@ export default function ManagementPage() {
             </>
           }
         >
-          <p className="confirmation-copy">This change is local to the dashboard demo data.</p>
+          <p className="confirmation-copy">This account will lose admin access and keep its customer profile.</p>
         </Modal>
       )}
     </>

@@ -6,6 +6,7 @@ import { MessageCircle, Search } from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
 import HeaderBottom from './header-bottom';
+import useBranding from '@/hooks/useBranding';
 import useUser from '@/hooks/useUser';
 import { useStore } from '@/store';
 import axiosInstance from '@/utils/axiosInstance';
@@ -13,6 +14,7 @@ import { ChatUnreadBadge } from '@repo/components/chat/unread-badge';
 import { NotificationBell } from '@repo/components/notifications/notification-center';
 
 const Header = () => {
+  const branding = useBranding();
   const { user, isLoading } = useUser();
   const wishListCount = useStore((state) => state.wishlist?.length ?? 0)
   const cartCount = useStore((state) => state.cart?.length ?? 0)
@@ -23,21 +25,21 @@ const Header = () => {
         {/* Logo */}
         <div>
           <Link href={'/'}>
-            <span className="text-xl font-[500]">Eshop</span>
+            {branding?.logo ? <img src={branding.logo} alt="Eshop" className="h-12 max-w-36 object-contain" /> : <span className="text-xl font-[500]">Eshop</span>}
           </Link>
         </div>
 
         {/* Search bar */}
-        <div className="w-[50%] relative">
+        <form action="/products" role="search" className="w-[50%] relative">
           <input
             type="text"
-            placeholder="Search for products..."
+            name="q" aria-label="Search products" maxLength={100} placeholder="Search for products..."
             className="w-full px-4 font-Poppins font-medium border-[2.5px] border-[#3489ff] outline-none h-[55px]"
           />
-          <div className="w-[60px] cursor-pointer flex items-center justify-center h-[55px] bg-[#3489ff] absolute top-0 right-0">
+          <button type="submit" aria-label="Search" className="w-[60px] cursor-pointer flex items-center justify-center h-[55px] bg-[#3489ff] absolute top-0 right-0">
             <Search color="white" />
-          </div>
-        </div>
+          </button>
+        </form>
 
         {/* Profile + actions */}
         <div className="flex items-center gap-5">

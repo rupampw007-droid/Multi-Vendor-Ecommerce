@@ -21,7 +21,7 @@ const columns: DataColumn<ProductRecord>[] = [
 
 const actions: RowAction<ProductRecord>[] = [
   { id: 'view', label: 'View' },
-  { id: 'approve', label: 'Approve', render: (row) => row.status !== 'Active' },
+  { id: 'approve', label: 'Approve', render: (row) => row.status !== 'Active' && row.status !== 'Draft' },
   { id: 'reject', label: 'Reject', danger: true, render: (row) => row.status === 'Pending' },
   { id: 'delete', label: 'Delete', danger: true },
 ];
@@ -34,7 +34,7 @@ export default function ProductsPage() {
       description="Review product listings, inventory, and seller submissions."
       columns={columns}
       actions={actions}
-      filters={[{ key: 'status', label: 'status', options: ['Active', 'Pending', 'Draft'] }]}
+      filters={[{ key: 'status', label: 'status', options: ['Active', 'Pending', 'Draft', 'Rejected'] }]}
       initialSort="createdAt"
     />
   );

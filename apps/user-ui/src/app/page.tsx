@@ -1,6 +1,7 @@
 'use client'
 
 import { useStore } from '@/store'
+import useBranding from '@/hooks/useBranding'
 import Hero from '@/shared/modules/hero'
 import ProductCard from '@/shared/components/cards/product-card'
 import ShopCard, {
@@ -138,6 +139,9 @@ const ShopSkeletonGrid = () => (
 )
 
 const HomePage = () => {
+  const branding = useBranding()
+  const campaigns = branding?.banners ?? []
+
   const [suggestedCategory, setSuggestedCategory] = useState('')
   const [latestCategory, setLatestCategory] = useState('')
   const [shopCategory, setShopCategory] = useState('')
@@ -377,7 +381,17 @@ const HomePage = () => {
 
   return (
     <main className="bg-[#f5f5f5]">
-      <Hero />
+      {branding?.banner ? <img className="mx-auto max-h-96 w-full object-contain" src={branding.banner} alt="Storefront promotion" /> : <Hero />}
+      {campaigns.length > 0 && (
+        <section aria-label="Campaigns" className="mx-auto flex max-w-7xl snap-x gap-4 overflow-x-auto px-4 py-5">
+          {campaigns.filter(item => item.image !== branding?.banner).map(item => (
+            <figure key={item.id} className="min-w-[75%] snap-start sm:min-w-[40%]">
+              <img src={item.image} alt={item.title} loading="lazy" className="h-44 w-full rounded-xl object-cover" />
+              <figcaption className="mt-2 font-medium">{item.title}</figcaption>
+            </figure>
+          ))}
+        </section>
+      )}
 
       <div className="mx-auto my-10 w-[90%] max-w-7xl md:w-[80%]">
         {renderProductSection({

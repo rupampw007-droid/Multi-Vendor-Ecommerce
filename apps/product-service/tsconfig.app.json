@@ -6,6 +6,6 @@
     "rootDir": "../../",
     "tsBuildInfoFile": "dist/tsconfig.app.tsbuildinfo"
   },
-  "include": ["src/**/*.ts", "../../packages/**/*.ts"],
+  "include": ["src/**/*.ts", "../../generated/prisma/**/*.ts", "../../packages/**/*.ts"],
   "exclude": []
 }

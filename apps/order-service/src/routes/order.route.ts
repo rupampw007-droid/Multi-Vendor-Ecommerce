@@ -1,6 +1,8 @@
+import { refundOrder } from '../controllers/refund';
 import express, { Router } from 'express';
-import isAuthenticated from '@repo/middleware/isAuthenticated';
+import { isUserAuthenticated, isSellerAuthenticated, isAdminAuthenticated } from '@repo/middleware/isAuthenticated';
 import {
+  stripe,
   createPaymentIntent,
   createPaymentSession,
   getAdminOrders,
@@ -12,34 +14,33 @@ import {
   verifyCouponCode,
   verifyingPaymentSession,
 } from '../controllers/order.controller';
-import { isAdmin, isSeller } from '@repo/middleware/authorizeRoles';
+
 
 
 const router: Router = express.Router();
 
-router.post('/create-payment-session', isAuthenticated, createPaymentSession);
-router.post('/create-payment-intent', isAuthenticated, createPaymentIntent);
-router.get('/verify-payment-session', isAuthenticated, verifyingPaymentSession);
-router.get('/get-seller-orders', isAuthenticated, isSeller, getSellerOrders);
+router.post('/create-payment-session', isUserAuthenticated, createPaymentSession);
+router.post('/create-payment-intent', isUserAuthenticated, createPaymentIntent);
+router.get('/verify-payment-session', isUserAuthenticated, verifyingPaymentSession);
+router.get('/get-seller-orders', isSellerAuthenticated, getSellerOrders);
 router.get(
   '/get-seller-orders/:id',
-  isAuthenticated,
-  isSeller,
+  isSellerAuthenticated,
   getSellerOrderDetails,
 );
 router.patch(
   '/get-seller-orders/:id/fulfillment',
-  isAuthenticated,
-  isSeller,
+  isSellerAuthenticated,
   updateSellerOrderFulfillment,
 );
 router.get(
   '/get-order-details/:id',
-  isAuthenticated,
+  isUserAuthenticated,
   getOrderDetails
 )
 
-router.put("/verify-coupon", isAuthenticated, verifyCouponCode)
-router.get('/get-user-orders', isAuthenticated, getUserOrders)
-router.get('/get-admin-orders', isAuthenticated, isAdmin, getAdminOrders)
+router.put("/verify-coupon", isUserAuthenticated, verifyCouponCode)
+router.get('/get-user-orders', isUserAuthenticated, getUserOrders)
+router.get('/get-admin-orders', isAdminAuthenticated, getAdminOrders)
+router.post('/admin/orders/:id/refund', isAdminAuthenticated, refundOrder(stripe));
 export default router;

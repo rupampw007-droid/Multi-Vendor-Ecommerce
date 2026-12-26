@@ -69,17 +69,12 @@ export default function CustomizationPage() {
     void load();
   }, [load]);
 
-  const persist = async (next: CustomizationData, demoMessage?: string) => {
+  const persist = async (next: CustomizationData) => {
     setSaving(true);
     try {
-      const source = await saveCustomizations(next);
+      await saveCustomizations(next);
       setData(next);
-      toast(
-        source === 'demo'
-          ? demoMessage ?? 'Saved in demo data. The customization endpoint is not available.'
-          : 'Customization saved.',
-        source === 'demo' ? 'info' : 'success',
-      );
+      toast('Customization saved.', 'success');
     } catch (saveError) {
       toast(
         saveError instanceof Error ? saveError.message : 'Could not save customization.',
@@ -443,8 +438,7 @@ export default function CustomizationPage() {
           </div>
         )}
         <p className="form-hint">
-          Campaign banner collections are stored in this dashboard&apos;s demo data;
-          the backend currently persists only the single storefront banner.
+          Campaigns appear on the storefront in the order shown here.
         </p>
       </section>
       {target && (

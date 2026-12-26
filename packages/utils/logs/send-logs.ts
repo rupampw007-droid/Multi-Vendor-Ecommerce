@@ -1,4 +1,3 @@
-import { timeStamp } from "console";
 import { kafka } from "../kafka";
 
 const producer = kafka.producer();

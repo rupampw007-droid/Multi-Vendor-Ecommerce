@@ -5,6 +5,13 @@ import { Prisma } from '@multivendor-ecommerce/generated/prisma/client';
 
 type AdminRequest = Request & { user?: { id: string; name: string; email: string; role: string } };
 
+const accountFilter = (status: unknown, enabled: string, disabled: string) => ({
+  OR: [
+    ...(status === disabled ? [] : [{ accountState: { isSet: false } }, { accountState: null }]),
+    ...(status === enabled ? [] : [{ accountState: disabled }]),
+  ],
+});
+
 const getPageOptions = (req: Request) => {
   const parsedPage = Number.parseInt(String(req.query.page ?? '1'), 10);
   const parsedLimit = Number.parseInt(
@@ -31,7 +38,7 @@ const paginationMeta = (page: number, limit: number, total: number) => ({
 });
 
 export const getAdminSession = (req: AdminRequest, res: Response) =>
-  res.status(200).json({ success: true, admin: req.user });
+  res.status(200).json({ success: true, admin: req.user && { id: req.user.id, name: req.user.name, email: req.user.email, role: req.user.role } });
 
 export const getDashboardStats = async (
   _req: Request,
@@ -40,7 +47,7 @@ export const getDashboardStats = async (
 ) => {
   try {
     const [orders, orderCount, users, sellers] = await Promise.all([
-      prisma.orders.aggregate({ _sum: { totalAmount: true } }),
+      prisma.orders.aggregate({ where: { status: { notIn: ['Refunded', 'Reversal pending'] } }, _sum: { totalAmount: true } }),
       prisma.orders.count(),
       prisma.users.count({ where: { role: 'user' } }),
       prisma.sellers.count(),
@@ -67,7 +74,8 @@ export const getAllProducts = async (
     const { page, limit, skip, search, sortDirection } = getPageOptions(req);
     const status = String(req.query.status ?? '');
     const where: Prisma.productsWhereInput = {
-      starting_date: null,
+      isDeleted: false,
+      AND: [{ OR: [{ starting_date: null }, { starting_date: { isSet: false } }] }],
       ...(search
         ? {
             OR: [
@@ -76,8 +84,8 @@ export const getAllProducts = async (
             ],
           }
         : {}),
-      ...(status && ['Active', 'Pending', 'Draft'].includes(status)
-        ? { status: status as 'Active' | 'Pending' | 'Draft' }
+      ...(status && ['Active', 'Pending', 'Rejected', 'Draft'].includes(status)
+        ? { status: status as 'Active' | 'Pending' | 'Rejected' | 'Draft' }
         : {}),
     };
     const requestedSort = String(req.query.sortBy ?? 'createdAt');
@@ -126,7 +134,9 @@ export const getAllEvents = async (
     const status = String(req.query.status ?? '');
     const now = new Date();
     const where: Prisma.productsWhereInput = {
-      starting_date: { not: null },
+      isDeleted: false,
+      AND: [{ starting_date: { not: null } }],
+      ...(status === 'Pending' ? { status: 'Pending' as const } : {}),
       ...(search
         ? {
             OR: [
@@ -184,6 +194,7 @@ export const getAllAdmins = async (
     const { page, limit, skip, search } = getPageOptions(req);
     const where: Prisma.usersWhereInput = {
       role: 'admin',
+      AND: [accountFilter(req.query.status, 'Active', 'Disabled')],
       ...(search
         ? {
             OR: [
@@ -199,7 +210,7 @@ export const getAllAdmins = async (
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        select: { id: true, name: true, email: true, role: true, createdAt: true },
+        select: { id: true, name: true, email: true, role: true, accountState: true, createdAt: true },
       }),
       prisma.users.count({ where }),
     ]);
@@ -236,7 +247,7 @@ export const addNewAdmin = async (
     const admin = await prisma.users.update({
       where: { email },
       data: { role: 'admin' },
-      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      select: { id: true, name: true, email: true, role: true, accountState: true, createdAt: true },
     });
     return res.status(200).json({ success: true, admin });
   } catch (error) {
@@ -257,6 +268,7 @@ export const getAllCustomizations = async (
       subCategories: config?.subCategories ?? {},
       logo: config?.logo ?? null,
       banner: config?.banner ?? null,
+      banners: config?.banners ?? [],
     });
   } catch (error) {
     return next(error);
@@ -269,8 +281,11 @@ export const updateCustomizations = async (
   next: NextFunction,
 ) => {
   try {
-    const { categories, subCategories, logo, banner } = req.body ?? {};
+    const { categories, subCategories, logo, banner, banners } = req.body ?? {};
     if (
+      (banners !== undefined && (!Array.isArray(banners) || banners.some(
+        item => !item || typeof item.title !== 'string' || typeof item.id !== 'string' || typeof item.image !== 'string'
+      ))) ||
       !Array.isArray(categories) ||
       categories.some((category) => typeof category !== 'string') ||
       !subCategories ||
@@ -286,6 +301,7 @@ export const updateCustomizations = async (
       categories,
       subCategories: subCategories as Prisma.InputJsonValue,
       ...(logo !== undefined ? { logo } : {}),
+      ...(banners !== undefined ? { banners } : {}),
       ...(banner !== undefined ? { banner } : {}),
     };
     const config = existing
@@ -296,6 +312,7 @@ export const updateCustomizations = async (
             subCategories: subCategories as Prisma.InputJsonValue,
             logo: logo ?? null,
             banner: banner ?? null,
+            banners: banners ?? [],
           },
         });
     return res.status(200).json({ success: true, config });
@@ -318,6 +335,7 @@ export const getAllUsers = async (
         : 'createdAt';
     const where: Prisma.usersWhereInput = {
       role: 'user',
+      AND: [accountFilter(req.query.status, 'Active', 'Blocked')],
       ...(search
         ? {
             OR: [
@@ -336,7 +354,7 @@ export const getAllUsers = async (
         skip,
         take: limit,
         orderBy,
-        select: { id: true, name: true, email: true, role: true, createdAt: true },
+        select: { id: true, name: true, email: true, role: true, accountState: true, createdAt: true },
       }),
       prisma.users.count({ where }),
     ]);
@@ -370,6 +388,7 @@ export const getAllSellers = async (
           ],
         }
       : {};
+    where.AND = [accountFilter(req.query.status, 'Approved', 'Suspended')];
     const orderBy = {
       [sortField]: sortDirection,
     } as Prisma.sellersOrderByWithRelationInput;
@@ -379,7 +398,8 @@ export const getAllSellers = async (
         skip,
         take: limit,
         orderBy,
-        include: {
+        select: {
+          id: true, name: true, email: true, accountState: true, createdAt: true,
           shop: {
             select: { id: true, name: true, products: { select: { id: true } } },
           },
@@ -395,4 +415,39 @@ export const getAllSellers = async (
   } catch (error) {
     return next(error);
   }
+};
+
+// Account removals are reversible archives. Keep financial and order references intact.
+export const moderate = async (req: AdminRequest, res: Response, next: NextFunction) => {
+  try {
+    const { resource, id } = req.params;
+    const remove = req.method === 'DELETE';
+    const state = req.body?.status;
+    if (!/^[a-f0-9]{24}$/i.test(id)) throw new ValidationError('Invalid record ID');
+    if (resource === 'products' || resource === 'events') {
+      if (!remove && !['Approved', 'Rejected'].includes(state)) throw new ValidationError('Invalid moderation decision');
+      const result = await prisma.products.updateMany({
+        where: { id, isDeleted: false, ...(!remove ? { status: { not: 'Draft' as const } } : {}) },
+        data: remove ? { isDeleted: true, deletedAt: new Date() }
+          : { status: state === 'Approved' ? 'Active' : 'Rejected' },
+      });
+      if (!result.count) throw new ValidationError('Listing unavailable or still a draft');
+    } else if (resource === 'users' || resource === 'admins') {
+      if (id === req.user?.id) throw new ValidationError('You cannot disable or remove yourself');
+      const admin = resource === 'admins';
+      if (!remove && !['Active', admin ? 'Disabled' : 'Blocked'].includes(state)) throw new ValidationError('Invalid account status');
+      const result = await prisma.users.updateMany({
+        where: { id, role: admin ? 'admin' : 'user' },
+        data: admin && remove ? { role: 'user', accountState: null }
+          : { accountState: remove ? 'Archived' : state === 'Active' ? null : state },
+      });
+      if (!result.count) throw new ValidationError('Account not found');
+    } else if (resource === 'sellers') {
+      if (!remove && !['Suspended','Approved'].includes(state)) throw new ValidationError('Invalid seller status');
+      await prisma.sellers.update({ where: { id }, data: {
+        accountState: remove ? 'Archived' : state === 'Approved' ? null : 'Suspended',
+      } });
+    } else throw new ValidationError('Unsupported operation');
+    res.json({ success: true });
+  } catch (error) { next(error); }
 };

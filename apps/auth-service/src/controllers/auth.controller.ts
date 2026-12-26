@@ -115,6 +115,7 @@ export const loginUser = async (
     if (user.role === 'admin') {
       throw new AuthError('Use the administrator sign-in page');
     }
+    if (user.accountState) return next(new AuthError('Account unavailable'));
     //verify password
     const isMatch = await bcrypt.compare(password, user.password!);
     if (!isMatch) {
@@ -390,7 +391,7 @@ export const refreshToken = async (
       });
     }
 
-    if (!account) {
+    if (!account || account.accountState) {
       throw new AuthError('Forbidden! User/Seller not found');
     }
     if (
@@ -863,7 +864,7 @@ export const loginSeller = async (
       return next(new ValidationError('Email and password are requried!'));
 
     const seller = await prisma.sellers.findUnique({ where: { email } });
-    if (!seller) return next(new ValidationError('Invalid email or password!'));
+    if (!seller || seller.accountState) return next(new ValidationError('Invalid email or password!'));
 
     //verify password
     const isMatch = await bcrypt.compare(password, seller.password);
@@ -917,7 +918,7 @@ export const getSeller = async (
 ) => {
   try {
     const seller = req.seller;
-    res.status(201).json({
+    res.status(200).json({
       success: true,
       seller,
     });
@@ -1242,7 +1243,7 @@ export const loginAdmin = async (
     }
     const user = await prisma.users.findUnique({ where: { email } });
 
-    if (!user || user.role !== 'admin' || !user.password) {
+    if (!user || user.accountState || user.role !== 'admin' || !user.password) {
       throw new AuthError('Invalid email or password');
     }
 

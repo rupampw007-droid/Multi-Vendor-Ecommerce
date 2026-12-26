@@ -21,8 +21,7 @@ const columns: DataColumn<OrderRecord>[] = [
 
 const actions: RowAction<OrderRecord>[] = [
   { id: 'view', label: 'View' },
-  { id: 'update-status', label: 'Update status' },
-  { id: 'cancel-refund', label: 'Cancel / refund', danger: true },
+  { id: 'refund', label: (row) => row.status.toLowerCase() === 'paid' ? 'Full refund' : 'Resume refund', danger: true, render: (row) => ['paid', 'refund pending', 'reversal pending'].includes(row.status.toLowerCase()) },
 ];
 
 export default function OrdersPage() {
@@ -33,7 +32,7 @@ export default function OrdersPage() {
       description="Review, track, and manage marketplace orders."
       columns={columns}
       actions={actions}
-      filters={[{ key: 'status', label: 'status', options: ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Refunded'] }]}
+      filters={[{ key: 'status', label: 'status', options: ['Paid', 'Refund pending', 'Reversal pending', 'Refunded', 'Refund failed'] }]}
       initialSort="date"
     />
   );

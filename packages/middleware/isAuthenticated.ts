@@ -33,16 +33,18 @@ const authenticate = (requiredRole?: AccountRole) => {
       if (decoded.role === 'user' || decoded.role === 'admin') {
         account = await prisma.users.findUnique({
           where: { id: decoded.id },
+          omit: { password: true },
         });
         req.user = account;
       } else {
         account = await prisma.sellers.findUnique({
           where: { id: decoded.id },
+          omit: { password: true },
           include: { shop: true },
         });
         req.seller = account;
       }
-      if (!account) {
+      if (!account || account.accountState) {
         return res.status(401).json({ message: 'Account not found!' });
       }
       if (
@@ -60,7 +62,6 @@ const authenticate = (requiredRole?: AccountRole) => {
     } catch (error) {
       return res.status(401).json({
         message: 'Unauthorized! Token expired or invalid',
-        error,
       });
     }
   };

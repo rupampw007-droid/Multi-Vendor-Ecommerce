@@ -1,3 +1,4 @@
+import { moderate } from '../controllers/admin.controller';
 import { isAdmin } from '@repo/middleware/authorizeRoles';
 import isAuthenticated from '@repo/middleware/isAuthenticated';
 import express, { Router } from 'express'
@@ -29,4 +30,6 @@ router.get('/get-all', ...adminOnly, getAllCustomizations);
 router.put('/customizations', ...adminOnly, updateCustomizations);
 
 
+router.patch('/records/:resource/:id', ...adminOnly, moderate);
+router.delete('/records/:resource/:id', ...adminOnly, moderate);
 export default router

@@ -37,6 +37,7 @@ export interface OrderRecord {
 }
 
 export interface PaymentRecord {
+  paymentIntentId?: string;
   id: string;
   orderId: string;
   user: string;

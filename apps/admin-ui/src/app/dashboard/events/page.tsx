@@ -15,7 +15,7 @@ const columns: DataColumn<EventRecord>[] = [
 
 const actions: RowAction<EventRecord>[] = [
   { id: 'view', label: 'View' },
-  { id: 'approve', label: 'Approve', render: (row) => row.status !== 'Approved' },
+  { id: 'approve', label: 'Approve', render: (row) => row.status === 'Pending' },
   { id: 'delete', label: 'Delete', danger: true },
 ];
 
@@ -27,7 +27,7 @@ export default function EventsPage() {
       description="Manage seller events and marketplace campaigns."
       columns={columns}
       actions={actions}
-      filters={[{ key: 'status', label: 'status', options: ['Upcoming', 'Live', 'Ended', 'Approved'] }]}
+      filters={[{ key: 'status', label: 'status', options: ['Upcoming', 'Live', 'Ended', 'Pending'] }]}
       initialSort="start"
     />
   );

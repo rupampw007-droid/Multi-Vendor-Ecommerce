@@ -38,7 +38,32 @@ to point at localhost or 127.0.0.1 with database name marketplace_demo.
 Follow the root Prisma setup, create a test shop there, and export its ObjectId
 as DEMO_SHOP_ID. With dependencies installed run from the repository root
 
-    node -r ts-node/register/transpile-only apps/recommendation-service/seed.cjs --apply
+    node apps/recommendation-service/seed.cjs --apply
 
 The script creates missing demo slugs only. Existing products are left alone.
 Listings use the storefront placeholder image. The seeded sales are simulated.
+
+With the gateway and product service running on the seeded local database,
+run `node apps/product-service/catalog.smoke.cjs` from the repository root.
+The check expects all 18 demo listings on the first page of 100 products.
+It checks product details, event filtering, pagination and anonymous access.
+
+## Train on anonymized impressions
+
+Run `python apps/recommendation-service/train.py --csv exposures.csv --output candidate.ts`.
+Supply one row per exposure in chronological order. Use exactly this header.
+
+```csv
+category_match,subcategory_match,price_affinity,sales,converted
+1,1,0.88,0.54,1
+0,0,0.31,0.83,0
+```
+
+Use category and subcategory flags relative to a prior saved item. Use
+(1 + lower price) / (1 + higher price) and log1p(product sales) /
+log1p(maximum candidate sales or 1) at display time, before conversion.
+Define conversion consistently, for example a purchase within 24 hours.
+Include negative examples and exclude incomplete observation windows.
+Do not supply user identifiers. The last 20% of rows form the validation set.
+Compare the candidate with the existing baseline before replacing src/weights.ts
+and rebuilding. The service never trains on customer activity automatically.

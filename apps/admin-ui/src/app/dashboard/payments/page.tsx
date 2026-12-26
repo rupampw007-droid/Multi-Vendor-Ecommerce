@@ -10,9 +10,9 @@ import {
 import type { DataColumn, RowAction } from '@/shared/components/data-table';
 
 const columns: DataColumn<PaymentRecord>[] = [
-  { key: 'id', title: 'Payment ID', sortable: true, render: (row) => <strong className="table-id">{row.id}</strong> },
+  { key: 'paymentIntentId', title: 'Payment ID', render: (row) => <strong className="table-id">{row.paymentIntentId}</strong> },
   { key: 'orderId', title: 'Order ID', render: (row) => <span className="table-id">{row.orderId}</span> },
-  { key: 'user', title: 'User', sortable: true, render: (row) => <span className="primary-cell">{row.user}</span> },
+  { key: 'user', title: 'User', render: (row) => <span className="primary-cell">{row.user}</span> },
   { key: 'amount', title: 'Amount', sortable: true, render: (row) => <CurrencyCell value={row.amount} /> },
   { key: 'method', title: 'Method', render: (row) => row.method },
   { key: 'status', title: 'Payment status', render: (row) => <StatusBadge value={row.status} /> },
@@ -21,7 +21,7 @@ const columns: DataColumn<PaymentRecord>[] = [
 
 const actions: RowAction<PaymentRecord>[] = [
   { id: 'view', label: 'View' },
-  { id: 'refund', label: 'Refund', danger: true, render: (row) => row.status !== 'Refunded' },
+  { id: 'refund', label: (row) => row.status.toLowerCase() === 'paid' ? 'Full refund' : 'Resume refund', danger: true, render: (row) => ['paid', 'refund pending', 'reversal pending'].includes(row.status.toLowerCase()) },
 ];
 
 export default function PaymentsPage() {
@@ -32,7 +32,7 @@ export default function PaymentsPage() {
       description="Monitor payment activity, statuses, and refunds."
       columns={columns}
       actions={actions}
-      filters={[{ key: 'status', label: 'status', options: ['Paid', 'Pending', 'Failed', 'Refunded'] }]}
+      filters={[{ key: 'status', label: 'status', options: ['Paid', 'Refund pending', 'Reversal pending', 'Refunded', 'Refund failed'] }]}
       initialSort="date"
     />
   );

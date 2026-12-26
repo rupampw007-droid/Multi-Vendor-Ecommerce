@@ -35,10 +35,10 @@ const limiter = rateLimit({
 app.use(limiter)
 
 app.post(
-  '/order/api/stripe-webhook',
-  express.raw({ type: 'application/json' }),
+  ['/order/api/stripe-webhook', '/order/api/create-order'],
   proxy('http://localhost:6004', {
-    proxyReqPathResolver: () => '/api/stripe-webhook',
+    parseReqBody: false,
+    proxyReqPathResolver: () => '/api/create-order',
   }),
 )
 
@@ -55,7 +55,7 @@ app.use("/chatting", proxy("http://localhost:6006"))
 app.use('/notification', proxy('http://localhost:6009'))
 app.use('/admin', proxy("http://localhost:6005"))
 app.use('/order', proxy('http://localhost:6004'))
-app.use('/seller', proxy('http://localhost:6003'))
+app.use('/seller', proxy('http://localhost:6001'))
 app.use("/recommendation", proxy("http://localhost:6007"))
 app.use('/product', proxy("http://localhost:6002"))
 app.use('/', proxy("http://localhost:6001"))
@@ -63,10 +63,10 @@ app.use('/', proxy("http://localhost:6001"))
 // Don't put '/' route at the top cuz it will always gonna executed when you will try to go to any route first 
 
 const port = process.env.PORT || 8080;
-const server = app.listen(port, () => {
+const server = app.listen(port, async () => {
 	console.log(`Listening at http://localhost:${port}/api`);
   try {
-    initializeSiteConfig()
+    await initializeSiteConfig()
     console.log("Site config inititalised successfully")
   } catch (error) {
     console.log('Failed to initialise site config:', error)
