@@ -80,6 +80,8 @@ const ProductCard = ({
 
   // Shape the API product into what the store expects
   const storeProduct = {
+    category: product?.category,
+    subCategory: product?.subCategory,
     id: product?.id as string,
     title: product?.title as string,
     price: currentPrice,

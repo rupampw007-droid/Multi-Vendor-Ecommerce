@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware';
 import { sendKafkaEvent } from '@/actions/track-user';
 
 type Product = {
+  category?: string;
+  subCategory?: string;
   id: string;
   title: string;
   price: number;
