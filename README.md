@@ -134,7 +134,7 @@ The gateway also contains a proxy entry for `/seller` on port `6003`; there is n
 │   ├── notification-service-e2e/ Notification end-to-end tests
 │   ├── order-service/            Checkout, payment, orders, fulfillment
 │   ├── product-service/          Catalog, shops, product images, discounts
-│   ├── recommendation-service/   Minimal recommendation-service endpoint
+│   ├── recommendation-service/   PyTorch-trained product ranking
 │   ├── seller-ui/                Seller Next.js application
 │   └── user-ui/                  Customer Next.js application
 ├── generated/prisma/             Generated Prisma client (not committed)
@@ -371,7 +371,7 @@ The authentication and product services also expose Swagger UI at `/api-docs` an
 - The chat service creates a WebSocket server on its HTTP server and starts a Kafka message consumer.
 - The logger service provides a WebSocket server and consumes Kafka log events.
 - The Kafka service consumes the `user-events` topic and updates user/shop analytics.
-- The recommendation service currently exposes only a basic `/api` response; it is not yet a recommendation API.
+- POST /recommendation/api/rank returns ordered product IDs. See [ranking setup](apps/recommendation-service/RANKING.md).
 
 ## Database
 
@@ -483,7 +483,7 @@ No project-specific contribution guide, branch policy, or commit convention is c
 
 No explicit roadmap or `TODO`/`FIXME` markers were found in the application source. The following implementation gaps were visible during repository review:
 
-- The recommendation service is currently a minimal placeholder endpoint.
+- Ranking uses synthetic examples and the first 30 popular products. Validate with real conversion data before rollout.
 - The gateway forwards `/seller` to port `6003`, but no separate service listens on that port in this workspace; seller auth routes are in `auth-service`.
 - The gateway rewrites its Stripe webhook request to `/api/stripe-webhook`, while the order service registers the raw-body webhook handler at `/api/create-order`. Align these paths before relying on webhook delivery through the gateway.
 - The configured unit-test targets currently find no Jest tests. The repository has auth and notification e2e projects.

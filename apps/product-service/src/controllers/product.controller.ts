@@ -608,8 +608,12 @@ export const getAllProducts = async (
   next: NextFunction
 ) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
+    const requestedPage = Number(req.query.page);
+    const requestedLimit = Number(req.query.limit);
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0
+      ? Math.min(requestedLimit, 100) : 20;
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 &&
+      requestedPage <= Math.floor(2147483647 / limit) ? requestedPage : 1;
     const skip = (page - 1) * limit;
     const type = req.query.type;
     const now = new Date();

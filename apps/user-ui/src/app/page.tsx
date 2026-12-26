@@ -1,5 +1,6 @@
 'use client'
 
+import { useStore } from '@/store'
 import Hero from '@/shared/modules/hero'
 import ProductCard from '@/shared/components/cards/product-card'
 import ShopCard, {
@@ -16,7 +17,7 @@ const PRICE_FILTERS = [
   { label: 'Any price', value: 'all' },
   { label: 'Under ₹1,000', value: 'under-1000' },
   { label: '₹1,000–₹5,000', value: '1000-5000' },
-  { label: '₹5,000+', value: 'over-5000' },
+  { label: 'Over ₹5,000', value: 'over-5000' },
 ] as const
 
 type PriceFilter = (typeof PRICE_FILTERS)[number]['value']
@@ -209,8 +210,40 @@ const HomePage = () => {
     staleTime: 1000 * 60 * 5,
   })
 
+  const cart = useStore(state => state.cart)
+  const wishlist = useStore(state => state.wishlist)
+  const saved = [...cart, ...wishlist]
+  const seen = new Set(saved.map(item => item.id))
+  const candidates = products.filter(item => Number(item.stock) > 0 && !seen.has(item.id))
+  const features = (item: Product) => ({
+    id: item.id, category: item.category, subCategory: item.subCategory,
+    sale_price: item.sale_price, totalSales: item.totalSales ?? 0,
+  })
+  const history = saved.slice(0, 50).flatMap(item => {
+    const match = products.find(product => product.id === item.id)
+    if (match) return [features(match)]
+    if (!item.category || !item.subCategory) return []
+    return [{ id: item.id, category: item.category, subCategory: item.subCategory,
+      sale_price: item.price, totalSales: 0 }]
+  })
+  const items = candidates.map(features)
+  const { data: ranking } = useQuery({
+    queryKey: ['suggested-order', items, history],
+    enabled: history.length > 0 && items.length > 0,
+    staleTime: 60000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await axiosInstance.post<{ ids: string[] }>(
+        '/recommendation/api/rank', { items, history }, { timeout: 2000, signal }
+      )
+      return response.data.ids
+    },
+  })
+  const positions = new Map(ranking?.map((id, index) => [id, index] as const))
   const filteredProducts = filterProducts(
-    products,
+    candidates.sort((a, b) =>
+      (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity)
+    ),
     suggestedCategory,
     suggestedPrice
   )
@@ -349,7 +382,9 @@ const HomePage = () => {
       <div className="mx-auto my-10 w-[90%] max-w-7xl md:w-[80%]">
         {renderProductSection({
           title: 'Suggested Products',
-          description: 'Popular picks from across the marketplace.',
+          description: ranking?.length
+            ? 'Based on your cart and wishlist.'
+            : 'Popular picks from across the marketplace.',
           products: filteredProducts,
           loading: productsLoading,
           error: productsError,

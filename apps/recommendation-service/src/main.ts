@@ -1,12 +1,16 @@
-/**
- * This is not a production server yet!
- * This is only a minimal backend to get started.
- */
-
+import { rank } from './rank';
 import express from 'express';
 import * as path from 'path';
 
 const app = express();
+app.post('/api/rank', express.json({ limit: '128kb' }), (req, res) => {
+  const ids = rank(req.body?.items, req.body?.history);
+  if (!ids) {
+    res.status(400).json({ error: 'Invalid ranking input' });
+    return;
+  }
+  res.json({ ids });
+});
 
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 
