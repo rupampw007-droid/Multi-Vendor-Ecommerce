@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import ProductCard from '@/shared/components/cards/product-card'
 import axiosInstance from '@/utils/axiosInstance'
 import { useQuery } from '@tanstack/react-query'
@@ -35,11 +36,11 @@ const ProductSkeleton = () => (
   </div>
 )
 
-const ProductsPage = () => {
+const ProductsPage = ({ search }: { search: string }) => {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [priceInputs, setPriceInputs] = useState<[string, string]>([
     String(DEFAULT_PRICE_RANGE[0]),
-    String(DEFAULT_PRICE_RANGE[1]),
+    '',
   ])
   const [priceRange, setPriceRange] =
     useState<[number, number]>(DEFAULT_PRICE_RANGE)
@@ -69,13 +70,14 @@ const ProductsPage = () => {
     refetch,
     isFetching,
   } = useQuery({
-    queryKey: ['filtered-products', selectedCategories, priceRange, page],
+    queryKey: ['filtered-products', search, selectedCategories, priceRange, page],
     queryFn: async () => {
       const params = new URLSearchParams({
         page: String(page),
         limit: String(PAGE_SIZE),
-        priceRange: priceRange.join(','),
+        q: search,
       })
+      if (priceRange !== DEFAULT_PRICE_RANGE) params.set('priceRange', priceRange.join(','))
       if (selectedCategories.length > 0) {
         params.set('categories', selectedCategories.join(','))
       }
@@ -100,7 +102,7 @@ const ProductsPage = () => {
   const applyPriceRange = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const minimum = Number(priceInputs[0])
-    const maximum = Number(priceInputs[1])
+    const maximum = priceInputs[1] === '' ? Number.MAX_SAFE_INTEGER : Number(priceInputs[1])
 
     if (
       !Number.isFinite(minimum) ||
@@ -121,7 +123,7 @@ const ProductsPage = () => {
     setSelectedCategories([])
     setPriceInputs([
       String(DEFAULT_PRICE_RANGE[0]),
-      String(DEFAULT_PRICE_RANGE[1]),
+      '',
     ])
     setPriceRange(DEFAULT_PRICE_RANGE)
     setPriceError('')
@@ -139,7 +141,7 @@ const ProductsPage = () => {
             Find your next favorite
           </p>
           <h1 className="text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl">
-            Shop all products
+            {search ? 'Results for “' + search + '”' : 'All products'}
           </h1>
           <p className="mt-3 max-w-2xl text-sm text-gray-600 sm:text-base">
             Explore the latest finds from our independent sellers.
@@ -351,4 +353,11 @@ const ProductsPage = () => {
   )
 }
 
-export default ProductsPage
+function SearchResults() {
+  const search = useSearchParams().get('q')?.trim().slice(0, 100) ?? ''
+  return <ProductsPage key={search} search={search} />
+}
+
+export default function Catalog() {
+  return <React.Suspense fallback={<ProductSkeleton />}><SearchResults /></React.Suspense>
+}

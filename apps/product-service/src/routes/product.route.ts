@@ -1,9 +1,10 @@
 import express, {Router} from 'express'
-import { createDiscountCodes, createProduct, deleteDiscountCode, deleteProduct, deleteProductImage, getAllEvents, getAllProducts, getCategories, getDiscountCodes, getFilteredEvents, getFilteredProducts, getFilteredShops, getProductDetails, getShopDetails, getShopProducts, recoverDeletedProduct, topShops, uploadProductImage } from '../controllers/product.controller';
+import { getBranding, createDiscountCodes, createProduct, deleteDiscountCode, deleteProduct, deleteProductImage, getAllEvents, getAllProducts, getCategories, getDiscountCodes, getFilteredEvents, getFilteredProducts, getFilteredShops, getProductDetails, getShopDetails, getShopProducts, recoverDeletedProduct, topShops, uploadProductImage } from '../controllers/product.controller';
 import { isSellerAuthenticated } from '@repo/middleware/isAuthenticated';
 
 const router: Router = express.Router();
 
+router.get('/branding', getBranding)
 router.get('/get-categories', getCategories)
 router.post('/create-discount-code', isSellerAuthenticated, createDiscountCodes)
 router.get('/get-discount-codes', isSellerAuthenticated, getDiscountCodes)

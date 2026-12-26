@@ -29,6 +29,7 @@ model images {
 }
 
 model users {
+  accountState String?
   id        String       @id @default(auto()) @map("_id") @db.ObjectId
   name      String
   email     String       @unique
@@ -67,7 +68,17 @@ model notifications {
   @@index([orderId])
 }
 
+model paymentSnapshot {
+  id String @id @map("_id")
+  details Json
+  transferred String[] @default([])
+  createdAt DateTime @default(now())
+}
+
 model orders {
+  refundId String?
+  payoutPending Boolean?
+
   id              String   @id @default(auto()) @map("_id") @db.ObjectId
   paymentIntentId String   @unique
   userId          String   @db.ObjectId
@@ -172,6 +183,7 @@ model shops {
   shopAnalytics    ShopAnalytics[]
 }
 model sellers {
+  accountState String?
   id      String      @id @default(auto()) @map("_id") @db.ObjectId
   name    String      
   email   String     @unique
@@ -185,6 +197,7 @@ model sellers {
 }
 
 model site_config {
+  banners Json?
   id    String      @id @default(auto()) @map("_id") @db.ObjectId
   categories String[]
   subCategories Json
@@ -204,6 +217,7 @@ model discount_codes {
 }
 
 enum productStatus {
+  Rejected
   Active
   Pending
   Draft

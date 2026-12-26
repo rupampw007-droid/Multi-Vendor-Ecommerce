@@ -104,18 +104,21 @@ export default function ResourcePage<T extends ResourceRecord>({
     nextStatus: string,
   ) => {
     setBusy(true);
+    let result: string | undefined;
     try {
       if (['delete', 'remove'].includes(action)) {
         await deleteRecord(resource, row.id);
       } else {
-        await saveRecord(resource, row.id, updateForAction(resource, row, action, nextStatus));
+        result = await saveRecord(resource, row.id, updateForAction(resource, row, action, nextStatus));
       }
       setActiveAction(null);
       setRefreshKey((current) => current + 1);
-      toast('Saved in demo data. This backend action is not available yet.', 'info');
+      toast(result ?? 'Changes saved.', result && result !== 'Refunded' ? 'info' : 'success');
     } catch (error) {
+      setRefreshKey(current => current + 1);
       toast(
-        error instanceof Error ? error.message : 'The action could not be completed.',
+        action === 'refund' ? 'Refund incomplete. Check the payment status and Stripe before resuming.'
+          : error instanceof Error ? error.message : 'The action could not be completed.',
         'error',
       );
     } finally {
@@ -140,12 +143,12 @@ export default function ResourcePage<T extends ResourceRecord>({
             : 'Confirm action';
   const descriptionForAction = (action: string) =>
     action === 'cancel-refund'
-      ? 'Choose whether this order should be cancelled or refunded. This change is saved in demo data.'
+      ? 'Confirm the order change.'
       : action === 'refund'
-        ? 'This payment will be marked as refunded in demo data.'
+        ? 'Refund the full payment to the customer and reverse all seller transfers. This cannot be undone.'
         : action === 'remove'
-          ? 'This administrator will be removed from the demo list.'
-          : 'This change cannot be undone in the current demo data.';
+          ? 'This account will lose administrator access.'
+          : 'This removes the record from active listings. Order history will be retained.';
 
   return (
     <>
@@ -225,7 +228,7 @@ export default function ResourcePage<T extends ResourceRecord>({
                   )
                 }
               >
-                {busy ? 'Saving…' : 'Confirm'}
+                {busy ? 'Saving…' : activeAction.action === 'refund' ? 'Confirm full refund' : 'Confirm'}
               </button>
             </>
           }
@@ -263,6 +266,11 @@ export default function ResourcePage<T extends ResourceRecord>({
                   )}
                 </strong>
                 <span>Record ID: {activeAction.row.id}</span>
+                {activeAction.action === 'refund' && (
+                  <strong>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+                    .format(Number('amount' in activeAction.row ? activeAction.row.amount :
+                      'total' in activeAction.row ? activeAction.row.total : 0))}</strong>
+                )}
               </div>
             </div>
           )}

@@ -12,7 +12,7 @@ if (!stripeSecretKey) {
   throw new Error('STRIPE_SECRET_KEY must be configured');
 }
 
-const stripe = new Stripe(stripeSecretKey, {
+export const stripe: Stripe = new Stripe(stripeSecretKey, {
   apiVersion: '2026-08-26.dahlia',
 });
 
@@ -134,6 +134,11 @@ export const createPaymentIntent = async (
       { idempotencyKey: `payment-session-${sessionId}` },
     );
 
+    // Retain a payment-bound copy before exposing the client secret.
+    await prisma.paymentSnapshot.upsert({
+      where: { id: paymentIntent.id },
+      create: { id: paymentIntent.id, details: session }, update: {},
+    });
     return res.status(200).json({
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id,
@@ -236,6 +241,11 @@ export const createPaymentSession = async (
     const products = await prisma.products.findMany({
       where: {
         id: { in: productIds },
+        AND: [
+          { OR: [{ starting_date: null }, { starting_date: { isSet: false } }, { starting_date: { lte: new Date() } }] },
+          { OR: [{ ending_date: null }, { ending_date: { isSet: false } }, { ending_date: { gte: new Date() } }] },
+        ],
+        Shop: { sellers: { OR: [{ accountState: null }, { accountState: { isSet: false } }] } },
         isDeleted: false,
         status: 'Active',
       },
@@ -254,9 +264,12 @@ export const createPaymentSession = async (
     const productById = new Map(
       products.map((product) => [product.id, product]),
     );
+    const requested = new Map<string, number>();
     const normalizedCart = cart.map((item) => {
       const product = productById.get(item.id);
-      if (!product || product.stock < item.quantity) {
+      const quantity = (requested.get(item.id) ?? 0) + item.quantity;
+      requested.set(item.id, quantity);
+      if (!product || product.stock < quantity) {
         throw new ValidationError(
           `Insufficient stock for ${product?.title ?? 'a cart item'}`,
         );
@@ -406,45 +419,31 @@ export const createOrder = async (
 
     const existingOrder = await prisma.orders.findUnique({
       where: { paymentIntentId: paymentIntent.id },
-      select: { id: true },
+      select: { id: true, payoutPending: true },
     });
-    if (existingOrder) {
+    if (existingOrder && !existingOrder.payoutPending) {
       return res.status(200).json({ received: true });
     }
 
     const sessionKey = `payment-session:${sessionId}`;
-    const session = await getPaymentSession(sessionId);
+    const saved = await prisma.paymentSnapshot.findUnique({ where: { id: paymentIntent.id } });
+    const session = saved ? saved.details as unknown as PaymentSession : await getPaymentSession(sessionId);
     if (!session) {
       return res
-        .status(200)
-        .send('Payment session expired; order was not processed');
+        .status(503)
+        .send('Payment session missing; manual reconciliation required');
     }
-    if (session.userId !== userId) {
+    if (paymentIntent.currency !== 'inr' ||
+        paymentIntent.amount_received !== Math.round(session.totalAmount * 100) ||
+        paymentIntent.transfer_group !== sessionId || session.userId !== userId) {
       throw new ValidationError(
         'Payment intent does not match the order owner',
       );
     }
 
-    const transferGroup = paymentIntent.transfer_group ?? sessionId;
-    for (const seller of session.sellers) {
-      const sellerAmount = Math.round(seller.totalAmount * 100);
-      const platformFee = Math.floor(sellerAmount * 0.1);
-      const transferAmount = sellerAmount - platformFee;
-      if (transferAmount > 0) {
-        await stripe.transfers.create(
-          {
-            amount: transferAmount,
-            currency: paymentIntent.currency,
-            destination: seller.stripeAccountId,
-            transfer_group: transferGroup,
-          },
-          {
-            idempotencyKey: `order-${paymentIntent.id}-${seller.sellerId}`,
-          },
-        );
-      }
-    }
-
+    if (!saved) await prisma.paymentSnapshot.upsert({
+      where: { id: paymentIntent.id }, create: { id: paymentIntent.id, details: session }, update: {},
+    });
     const address = await prisma.userAddress.findFirst({
       where: { id: session.shippingAddressId, userId },
     });
@@ -453,10 +452,11 @@ export const createOrder = async (
       throw new ValidationError('Order customer was not found');
     }
 
-    const order = await prisma.$transaction(async (transaction) => {
+    const order = existingOrder ?? await prisma.$transaction(async (transaction) => {
       const createdOrder = await transaction.orders.create({
         data: {
           paymentIntentId: paymentIntent.id,
+          payoutPending: true,
           userId,
           shopIds: [...new Set(session.cart.map((item) => item.shopId))],
           fulfillments: {
@@ -574,6 +574,36 @@ export const createOrder = async (
 
       return createdOrder;
     });
+
+    const transferGroup = paymentIntent.transfer_group ?? sessionId;
+    for (const seller of session.sellers) {
+      if (saved?.transferred.includes(seller.sellerId)) continue;
+      const sellerAmount = Math.round(seller.totalAmount * 100);
+      const platformFee = Math.floor(sellerAmount * 0.1);
+      const transferAmount = sellerAmount - platformFee;
+      if (transferAmount > 0) {
+        await stripe.transfers.create(
+          {
+            amount: transferAmount,
+            currency: paymentIntent.currency,
+            destination: seller.stripeAccountId,
+            transfer_group: transferGroup,
+          },
+          {
+            idempotencyKey: `order-${paymentIntent.id}-${seller.sellerId}`,
+          },
+        );
+        await prisma.paymentSnapshot.update({
+          where: { id: paymentIntent.id },
+          data: { transferred: { push: seller.sellerId } },
+        });
+      }
+    }
+    await prisma.orders.update({
+      where: { paymentIntentId: paymentIntent.id }, data: { payoutPending: false },
+    });
+    await prisma.paymentSnapshot.deleteMany({ where: { id: paymentIntent.id } });
+    if (existingOrder) return res.status(200).json({ received: true });
 
     const deliveryLocation = address
       ? [
@@ -825,6 +855,9 @@ export const updateSellerOrderFulfillment = async (
       return next(new NotFoundError('Order not found'));
     }
 
+    if (order.status.toLowerCase() !== 'paid') {
+      throw new ValidationError('Resolve the refund before changing fulfillment');
+    }
     const nextStatus = status as FulfillmentStatus;
     const currentFulfillment = order.fulfillments[0];
     const currentStatus = (currentFulfillment?.status ??
@@ -1123,7 +1156,7 @@ export const getAdminOrders = async(req: any, res: Response, next: NextFunction)
           ],
         }
         : {}),
-      ...(status ? { status } : {}),
+      ...(status ? { status: { equals: status, mode: 'insensitive' } } : {}),
     };
     const requestedSort = String(req.query.sortBy ?? 'date');
     const sortField =

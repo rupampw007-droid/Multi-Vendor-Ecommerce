@@ -215,7 +215,7 @@ export async function createWebSocketServer(server: HttpServer) {
   wss.on('connection', (socket, request) => {
     let identity: ChatIdentity | null = null;
 
-    socket.on('message', (rawMessage) => {
+    socket.on('message', async (rawMessage) => {
       try {
         const event = JSON.parse(rawMessage.toString()) as ClientEvent;
         if (!identity) {
@@ -226,6 +226,15 @@ export async function createWebSocketServer(server: HttpServer) {
           const authenticatedIdentity = authenticateSocket(request, event.role);
           if (!authenticatedIdentity) {
             socket.close(1008, 'Authentication required');
+            return;
+          }
+          const where = { id: authenticatedIdentity.id };
+          const select = { accountState: true };
+          const account = authenticatedIdentity.role === 'seller'
+            ? await prisma.sellers.findUnique({ where, select })
+            : await prisma.users.findUnique({ where, select });
+          if (!account || account.accountState || identity || socket.readyState !== WebSocket.OPEN) {
+            socket.close(1008, 'Account unavailable');
             return;
           }
           identity = authenticatedIdentity;

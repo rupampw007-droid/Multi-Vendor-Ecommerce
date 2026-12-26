@@ -107,6 +107,8 @@ const formatOrderTotal = (amount: number, currency: string) =>
   }).format(amount)
 
 const getOrderStatus = (order: UserOrder) => {
+  if (['Refunded', 'Reversal pending'].includes(order.status)) return 'REFUNDED'
+  if (order.status === 'Refund pending') return 'REFUND PENDING'
   const statuses = order.fulfillments.map((fulfillment) =>
     fulfillment.status.toUpperCase()
   )
@@ -138,7 +140,8 @@ const ProfileContent = () => {
     isError: ordersError,
     refetch: refetchOrders,
   } = useQuery({
-    queryKey: ['user-orders'],
+    queryKey: ['user-orders', user?.id],
+    enabled: Boolean(user?.id),
     queryFn: async () => {
       const response = await axiosInstance.get<UserOrdersResponse>(
         '/order/api/get-user-orders'
@@ -152,9 +155,9 @@ const ProfileContent = () => {
   }, [isLoading, router, user])
 
   const processingOrderCount = orders.filter(
-    (order) => getOrderStatus(order) !== 'DELIVERED'
+    (order) => !['CANCELLED', 'DELIVERED', 'REFUNDED'].includes(getOrderStatus(order))
   ).length
-  const completedOrderCount = orders.length - processingOrderCount
+  const completedOrderCount = orders.filter(order => getOrderStatus(order) === 'DELIVERED').length
 
   useEffect(() => {
     if (!isEditOpen || !user) return
@@ -190,6 +193,8 @@ const ProfileContent = () => {
   })
 
   const navigateToSection = (section: string) => {
+    if (section === 'Inbox') return router.push('/inbox')
+    if (section === 'Notifications') return router.push('/notifications')
     const params = new URLSearchParams()
     params.set('active', section)
     router.push(`/profile?${params.toString()}`)
@@ -385,10 +390,10 @@ const ProfileContent = () => {
                       </div>
                       <div className="rounded-xl border border-gray-100 p-4">
                         <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
-                          Earned points
+                          Badges earned
                         </dt>
                         <dd className="mt-1.5 font-medium text-gray-900">
-                          Not available yet
+                          {ordersLoading || ordersError ? '—' : [1, 5, 10].filter(goal => completedOrderCount >= goal).length}
                         </dd>
                       </div>
                     </dl>
@@ -529,29 +534,50 @@ const ProfileContent = () => {
                 <ShippingAddressSection />
               </div>
             ) : (
-              <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white px-6 py-12 text-center shadow-sm">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-700">
-                  {accountSections.find(
-                    (section) => section.label === activeSection
-                  ) ? (
-                    (() => {
-                      const ActiveIcon =
-                        accountSections.find(
-                          (section) => section.label === activeSection
-                        )?.icon ?? UserRound
-                      return <ActiveIcon size={22} />
-                    })()
-                  ) : (
-                    <CircleHelp size={22} />
-                  )}
+              <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <h2 className="text-xl font-semibold text-gray-900">{activeSection}</h2>
+                <div className="mt-5 grid gap-4 text-sm text-gray-700">
+                  {activeSection === 'Billing History' ? (
+                    ordersLoading ? <p>Loading payments…</p> : ordersError ?
+                      <button onClick={() => void refetchOrders()}>Retry loading payments</button> :
+                    orders.length === 0 ? <p>No payments yet.</p> : orders.map(order => (
+                      <Link key={order.id} href={'/order/' + encodeURIComponent(order.id)}
+                        className="flex flex-wrap justify-between gap-2 border-b pb-3 hover:text-blue-700">
+                        <span>{new Date(order.createdAt).toLocaleDateString('en-IN')} · #{order.id.slice(-6)}</span>
+                        <strong>{formatOrderTotal(order.totalAmount, order.currency)}</strong>
+                        <span>{order.status === 'Reversal pending' ? 'Refunded' : order.status}</span>
+                      </Link>
+                    ))
+                  ) : activeSection === 'Your Badges' ? (
+                    ordersLoading ? <p>Loading achievements…</p> : ordersError ?
+                      <button onClick={() => void refetchOrders()}>Retry loading achievements</button> :
+                    [1, 5, 10].map((goal, i) => (
+                      <div key={goal} className="flex items-center gap-3 rounded-lg border p-4">
+                        <Star className={completedOrderCount >= goal ? 'text-amber-500' : 'text-gray-300'} />
+                        <strong>{['First delivery', 'Regular shopper', 'Marketplace veteran'][i]}</strong>
+                        <span>{completedOrderCount >= goal ? 'Earned' : Math.min(completedOrderCount, goal) + ' / ' + goal + ' deliveries'}</span>
+                      </div>
+                    ))
+                  ) : activeSection === 'Referral Program' ? (
+                    <>
+                      <p>Invite a friend to join the marketplace. No rewards are currently offered.</p>
+                      <a className="font-medium text-blue-700" href={'mailto:?subject=Join%20me%20on%20Eshop&body=' + encodeURIComponent(typeof window === 'undefined' ? '/signup' : window.location.origin + '/signup')}>Share signup link by email</a>
+                    </>
+                  ) : activeSection === 'Account Settings' ? (
+                    <>
+                      <button className="text-left" onClick={() => setIsEditOpen(true)}>Edit name and email</button>
+                      <Link href="/profile?active=Change%20Password">Change password</Link>
+                      <Link href="/profile?active=Shipping%20Address">Manage addresses</Link>
+                    </>
+                  ) : activeSection === 'Support Center' ? (
+                    <>
+                      <details><summary>Where is my shipment?</summary>Open My Orders and select the order to view the carrier and tracking number for each seller.</details>
+                      <details><summary>How do I contact a seller?</summary>Open the shop from the product page and start a chat. Include your order number when asking for help.</details>
+                      <Link className="text-blue-700" href="/inbox">Open messages</Link>
+                      <Link className="text-blue-700" href="/profile?active=My%20Orders">Find an order</Link>
+                    </>
+                  ) : <Link href="/profile">Return to profile</Link>}
                 </div>
-                <h2 className="mt-4 text-lg font-semibold text-gray-900">
-                  {activeSection}
-                </h2>
-                <p className="mt-2 max-w-sm text-sm leading-6 text-gray-500">
-                  This account section is not available yet. Your profile and
-                  shipping address are ready to manage.
-                </p>
               </div>
             )}
           </section>

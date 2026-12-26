@@ -364,6 +364,11 @@ export default function TrackOrderPage() {
                   </p>
                 </div>
               </div>
+              {order.status.toLowerCase().includes('refund') || order.status === 'Reversal pending' ? (
+                <p role="status" className="mt-3 rounded-lg bg-blue-50 p-3 text-sm font-medium text-blue-900">
+                  Payment status · {order.status === 'Reversal pending' ? 'Refunded' : order.status}
+                </p>
+              ) : null}
               {address && (
                 <div className="mt-5 flex items-start gap-3 border-t border-gray-100 pt-5">
                   <MapPin size={18} className="mt-0.5 shrink-0 text-gray-500" />

@@ -1,6 +1,8 @@
+import { refundOrder } from '../controllers/refund';
 import express, { Router } from 'express';
 import { isUserAuthenticated, isSellerAuthenticated, isAdminAuthenticated } from '@repo/middleware/isAuthenticated';
 import {
+  stripe,
   createPaymentIntent,
   createPaymentSession,
   getAdminOrders,
@@ -40,4 +42,5 @@ router.get(
 router.put("/verify-coupon", isUserAuthenticated, verifyCouponCode)
 router.get('/get-user-orders', isUserAuthenticated, getUserOrders)
 router.get('/get-admin-orders', isAdminAuthenticated, getAdminOrders)
+router.post('/admin/orders/:id/refund', isAdminAuthenticated, refundOrder(stripe));
 export default router;

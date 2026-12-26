@@ -1,7 +1,6 @@
 import prisma from '@repo/lib/prisma/prisma'
 
 export const initializeSiteConfig = async () => {
-    try {
         const existingConfig = await prisma.site_config.findFirst();
         if (!existingConfig) {
             await prisma.site_config.create({
@@ -65,8 +64,4 @@ export const initializeSiteConfig = async () => {
                 }
             })
         }
-    } catch (error) {
-        console.log("Error initialising site config: " , error)
-    }
 }
-

@@ -115,7 +115,10 @@ flowchart LR
   Browser <-->|WebSocket| Logger
 ```
 
-The gateway also contains a proxy entry for `/seller` on port `6003`; there is no separate seller-service project in this workspace. Seller registration and login routes are part of the authentication service.
+The gateway forwards `/seller` to the auth service on port 6001. Both
+`/order/api/stripe-webhook` and `/order/api/create-order` forward the original
+request stream to the order service's raw webhook handler.
+
 
 ## Project structure
 
@@ -328,7 +331,7 @@ Defined in [`product.route.ts`](./apps/product-service/src/routes/product.route.
 
 | Methods | Routes |
 |---|---|
-| `GET` | `/get-categories`, `/get-all-products`, `/get-all-events`, `/get-product/:slug`, `/get-filtered-products`, `/get-filtered-events`, `/get-filtered-shops`, `/get-shop/:id`, `/get-top-shops` |
+| `GET` | `/branding`, `/get-categories`, `/get-all-products`, `/get-all-events`, `/get-product/:slug`, `/get-filtered-products`, `/get-filtered-events`, `/get-filtered-shops`, `/get-shop/:id`, `/get-top-shops` |
 | `POST` | `/create-discount-code`, `/upload-product-image`, `/create-product` |
 | `GET` | `/get-discount-codes`, `/get-shop-products` |
 | `DELETE` | `/delete-discount-code/:id`, `/delete-product-image`, `/delete-product/:id` |
@@ -340,7 +343,7 @@ Defined in [`order.route.ts`](./apps/order-service/src/routes/order.route.ts). T
 
 | Methods | Routes |
 |---|---|
-| `POST` | `/create-payment-session`, `/create-payment-intent` |
+| `POST` | `/create-payment-session`, `/create-payment-intent`, `/admin/orders/:id/refund` (admin only) |
 | `GET` | `/verify-payment-session`, `/get-seller-orders`, `/get-seller-orders/:id`, `/get-order-details/:id`, `/get-user-orders`, `/get-admin-orders` |
 | `PATCH` | `/get-seller-orders/:id/fulfillment` |
 | `PUT` | `/verify-coupon` |
@@ -466,9 +469,57 @@ Set `NEXT_PUBLIC_SERVER_URI` to the running gateway, usually `http://localhost:8
 
 Set `PORT` for the individual service or select another port for the Next.js dev server. The gateway's upstream mappings are hard-coded, so changing a service port also requires updating the gateway configuration.
 
-### Workspace build reports errors
+### Building and verifying marketplace changes
 
-The last verified `npm exec nx -- run-many --target=build --all` run failed in this checkout: the auth-service build reports an unused `timeStamp` import in `packages/utils/logs/send-logs.ts`, and the user UI build could not fetch the Poppins font from Google Fonts in that environment. The other build targets completed. These are existing code/environment issues; they are not addressed by this documentation change.
+Run Prisma generation after dependency installation. The order service needs the
+payment snapshot collection and the additional order fields. The account and
+catalog changes use new optional state fields. Review the Prisma schema against
+a staging replica set and verify indexes before promoting the database change.
+Existing drafts with unlinked images may require a new upload.
+
+```bash
+npm exec prisma -- generate
+npm exec nx -- run-many -t build --parallel=2
+npm exec nx -- run-many -t lint --parallel=2
+node --import tsx apps/order-service/refund.smoke.cjs
+```
+
+The refund check runs against mocked dependencies. See the
+[ranking and demo catalog guide](apps/recommendation-service/RANKING.md) for
+local product tests and training on anonymous impression data.
+
+### Admin operations
+
+The admin dashboard reads payment records from orders. Account restrictions,
+role removal, product moderation and campaign banners persist through the
+admin API. Account deletion archives customers and sellers. Removing an admin
+returns the account to the customer role. An admin cannot disable or remove
+their own account. A seller suspension hides that seller's catalog.
+
+### Full refunds and payout recovery
+
+Test the complete flow with Stripe test credentials and test connected accounts
+before enabling live transactions. In the admin dashboard, open Payments or
+Orders, choose Full refund and verify both the order ID and the amount before
+confirming. This triggers a real financial operation when live keys are set.
+The order service checks the payment amount, currency, buyer and transfer group,
+then requests a full refund and reverses the linked seller transfers. The API
+requires an authenticated administrator and a matching `confirmOrderId` in
+the POST body. Never commit credentials.
+
+- A pending or failed payout blocks the refund until reconciliation.
+- For Refund pending, check the Stripe status and select Resume refund to
+  refresh it. For Reversal pending, the buyer has been refunded. Resolve the
+  transfer issue and resume to retry only outstanding reversals.
+- For Refund failed, mismatched transfer counts or historic payments without
+  a matching transfer group, reconcile in Stripe before taking further action.
+- Refunds and inventory returns are separate. Restocking requires checking the
+  physical return. Seller cancellation alone does not move funds.
+
+The checkout snapshot lets a signed payment event complete after Redis expiry.
+Replayed events reuse existing orders. Successful payout completion removes the
+snapshot. Investigate outstanding snapshots and reconcile abandoned payments
+before purging any data.
 
 ## Contributing
 
@@ -481,13 +532,9 @@ No project-specific contribution guide, branch policy, or commit convention is c
 
 ## Roadmap and known issues
 
-No explicit roadmap or `TODO`/`FIXME` markers were found in the application source. The following implementation gaps were visible during repository review:
-
-- Ranking uses synthetic examples and the first 30 popular products. Validate with real conversion data before rollout.
-- The gateway forwards `/seller` to port `6003`, but no separate service listens on that port in this workspace; seller auth routes are in `auth-service`.
-- The gateway rewrites its Stripe webhook request to `/api/stripe-webhook`, while the order service registers the raw-body webhook handler at `/api/create-order`. Align these paths before relying on webhook delivery through the gateway.
-- The configured unit-test targets currently find no Jest tests. The repository has auth and notification e2e projects.
-- The build failures noted under [Troubleshooting](#workspace-build-reports-errors) should be resolved and rechecked.
+- The deployed ranking weights are simulated. Validate replacement weights on held-out customer activity.
+- Invitations share a signup link. No monetary referral rewards are configured.
+- A deployment still needs its own Stripe, email, ImageKit, Redis and Kafka verification.
 
 ## License and contact
 
