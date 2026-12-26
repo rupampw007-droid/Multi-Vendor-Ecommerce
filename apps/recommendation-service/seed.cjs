@@ -15,6 +15,7 @@ if (!process.argv.includes('--apply')) {
       || url.pathname !== '/marketplace_demo' || !/^[a-f\d]{24}$/i.test(shopId || '')) {
     throw Error('Expected local marketplace_demo and a valid DEMO_SHOP_ID');
   }
+  require('ts-node').register({ transpileOnly: true, experimentalResolver: true });
   const { PrismaClient } = require('../../generated/prisma/client.ts');
   const db = new PrismaClient();
   async function seed() {

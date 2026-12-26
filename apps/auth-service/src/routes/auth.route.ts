@@ -26,10 +26,9 @@ import {
   getSeller,
   setDefaultUserAddress,
 } from '../controllers/auth.controller';
-import isAuthenticated, {
+import { isUserAuthenticated,
   isSellerAuthenticated,
 } from '@repo/middleware/isAuthenticated';
-import { isSeller } from '@repo/middleware/authorizeRoles';
 
 export const router: Router = express.Router();
 
@@ -38,22 +37,22 @@ router.post('/verify-user', verifyUser);
 router.post('/login-user', loginUser);
 router.post('/login-admin', loginAdmin);
 router.post('/refresh-token', refreshToken);
-router.get('/logged-in-user', isAuthenticated, getUser);
-router.patch('/user-profile', isAuthenticated, updateUserProfile);
-router.patch('/follow-shop/:shopId', isAuthenticated, followShop);
-router.patch('/change-password-user', isAuthenticated, changeUserPassword);
+router.get('/logged-in-user', isUserAuthenticated, getUser);
+router.patch('/user-profile', isUserAuthenticated, updateUserProfile);
+router.patch('/follow-shop/:shopId', isUserAuthenticated, followShop);
+router.patch('/change-password-user', isUserAuthenticated, changeUserPassword);
 router.post('/logout-user', logoutUser);
 router
   .route('/user-addresses')
-  .get(isAuthenticated, getUserAddresses)
-  .post(isAuthenticated, addUserAddress);
+  .get(isUserAuthenticated, getUserAddresses)
+  .post(isUserAuthenticated, addUserAddress);
 router
   .route('/user-addresses/:id')
-  .put(isAuthenticated, updateUserAddress)
-  .delete(isAuthenticated, deleteUserAddress);
+  .put(isUserAuthenticated, updateUserAddress)
+  .delete(isUserAuthenticated, deleteUserAddress);
 router.patch(
   '/user-addresses/:id/default',
-  isAuthenticated,
+  isUserAuthenticated,
   setDefaultUserAddress,
 );
 router.post('/forgot-password-user', userForgotPassword);
@@ -64,14 +63,12 @@ router.post('/verify-seller', verifySeller);
 router.post('/create-shop', createShop);
 router.get(
   '/stripe-connect-status',
-  isAuthenticated,
-  isSeller,
+  isSellerAuthenticated,
   getStripeConnectStatus,
 );
 router.post(
   '/create-stripe-link',
-  isAuthenticated,
-  isSeller,
+  isSellerAuthenticated,
   createStripeConnectLink,
 );
 router.post('/login-seller', loginSeller);

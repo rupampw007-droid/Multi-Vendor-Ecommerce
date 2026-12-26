@@ -16,6 +16,7 @@ datasource db {
 }
 
 model images {
+  uploadedByShopId String? @db.ObjectId
   id        String       @id @default(auto()) @map("_id") @db.ObjectId
   file_id   String
   url       String
@@ -87,6 +88,7 @@ model orders {
 }
 
 enum OrderFulfillmentStatus {
+  CANCELLED
   PAID
   PROCESSING
   SHIPPED

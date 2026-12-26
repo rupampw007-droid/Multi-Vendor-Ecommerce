@@ -38,7 +38,12 @@ to point at localhost or 127.0.0.1 with database name marketplace_demo.
 Follow the root Prisma setup, create a test shop there, and export its ObjectId
 as DEMO_SHOP_ID. With dependencies installed run from the repository root
 
-    node -r ts-node/register/transpile-only apps/recommendation-service/seed.cjs --apply
+    node apps/recommendation-service/seed.cjs --apply
 
 The script creates missing demo slugs only. Existing products are left alone.
 Listings use the storefront placeholder image. The seeded sales are simulated.
+
+With the gateway and product service running on the seeded local database,
+run `node apps/product-service/catalog.smoke.cjs` from the repository root.
+The check expects all 18 demo listings on the first page of 100 products.
+It checks product details, event filtering, pagination and anonymous access.

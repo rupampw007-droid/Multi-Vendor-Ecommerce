@@ -35,7 +35,7 @@
     "../../apps/user-ui/.next/types/**/*.ts",
     "../../dist/apps/user-ui/.next/types/**/*.ts",
     "next-env.d.ts",
-    "../../packages/**/*.ts",
+    "../../generated/prisma/**/*.ts", "../../packages/**/*.ts",
     "../../packages/**/*.tsx"
   ],
   "exclude": [

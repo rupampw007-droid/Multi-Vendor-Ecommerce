@@ -840,7 +840,9 @@ export const updateSellerOrderFulfillment = async (
 
     const now = new Date();
     const statusHistory =
-      (currentFulfillment?.statusHistory as Prisma.JsonArray | undefined) ?? [];
+      (currentFulfillment?.statusHistory ?? []).filter(
+        (entry): entry is Exclude<Prisma.JsonValue, null> => entry !== null,
+      );
     const updatedHistory =
       nextStatus === currentStatus
         ? statusHistory
@@ -1157,6 +1159,6 @@ export const getAdminOrders = async(req: any, res: Response, next: NextFunction)
       },
     });
   } catch (error) {
-    next(error)
+    return next(error)
   }
 }

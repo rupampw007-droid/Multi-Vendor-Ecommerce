@@ -126,7 +126,7 @@ export const getAllEvents = async (
     const status = String(req.query.status ?? '');
     const now = new Date();
     const where: Prisma.productsWhereInput = {
-      starting_date: { not: null },
+      AND: [{ starting_date: { not: null } }],
       ...(search
         ? {
             OR: [

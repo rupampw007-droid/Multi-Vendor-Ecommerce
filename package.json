@@ -12,6 +12,8 @@
   },
   "private": true,
   "dependencies": {
+    "@fontsource/poppins": "^6.0.0",
+    "@fontsource/roboto": "^6.0.0",
     "@imagekit/nodejs": "^7.12.1",
     "@prisma/client": "6.19",
     "@stripe/react-stripe-js": "^7.0.0",
